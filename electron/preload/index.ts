@@ -190,8 +190,8 @@ domReady().then(appendLoading)
 // 监听 window.postMessage 消息
 window.onmessage = (ev) => {
     // 当收到 payload === 'removeLoading' 时移除 Loading
-    // ev.data.payload === 'removeLoading' && removeLoading()
-    ev.data.payload === 'removeLoading' && setTimeout(removeLoading, 1999)
+    ev.data.payload === 'removeLoading' && removeLoading()
+    // ev.data.payload === 'removeLoading' && setTimeout(removeLoading, 1999)
 }
 
 // 兜底：5 秒后强制移除 Loading，防止卡死

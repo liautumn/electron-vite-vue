@@ -6,14 +6,9 @@
 
 ## 功能模块
 
-- 设备连接管理：统一维护 `TCP` 和串口会话，上层设备按 `sessionId` 复用连接。
 - `RS232/TCP` 通讯示例：验证基础收发能力。
 - `MQTT` 示例：连接、订阅、取消订阅、发布和消息查看。
 - `SQLite` 示例：基于 `better-sqlite3` 的本地数据增删改查。
-- 国芯 `RFID` 测试：读写标签、功率配置、基带参数配置和原始帧发送。
-- 锁控板测试：普通锁、电磁锁、微动开关等指令和反馈解析。
-- `LED` 指示灯控制：单灯、全灯和自定义十六进制指令发送。
-- `YOLO26 ONNX` 示例：支持图片、摄像头、CPU/GPU 推理和压力测试。
 - 基础应用能力：路由菜单、权限过滤、主题切换、国际化、日志记录。
 
 ## 技术栈
@@ -93,47 +88,6 @@ ipcRenderer.off("xxx")       → 移除监听
 ipcRenderer.removeAllListeners("xxx") → 移除全部监听
 ```
 
-## 模型配置
-
-应用不会下载模型。SenseVoice 和 YOLO26 共用 `config/models.json`：
-
-```json
-{
-  "sensevoice": {
-    "modelPath": "userData://models/sensevoice/model.onnx",
-    "tokensPath": "userData://models/sensevoice/tokens.txt"
-  },
-  "yolo26": {
-    "modelPath": "userData://models/yolo26/model.onnx",
-    "names": "userData://models/yolo26/model.json"
-  }
-}
-```
-
-软件安装包不包含模型。SenseVoice 模型和词表应作为独立部署包安装到 Electron 用户数据目录的 `models/sensevoice` 子目录：
-
-- Windows：`%APPDATA%/electron-vue-vite/models/sensevoice`
-- macOS：`~/Library/Application Support/electron-vue-vite/models/sensevoice`
-- Linux：`${XDG_CONFIG_HOME:-~/.config}/electron-vue-vite/models/sensevoice`
-
-YOLO26 的 `model.onnx` 和 `model.json` 则安装到同一用户数据目录的 `models/yolo26` 子目录。`model.json` 必须包含与模型类别索引顺序一致的非空 `names` 字符串数组。
-
-YOLO26 页面可切换 CPU/GPU 推理。GPU provider 按当前系统选择：macOS 使用 `CoreML`，Windows 使用 `DirectML`，Linux x64 使用 `CUDA`；运行时不支持对应 provider 时，GPU 开关会禁用。
-
-`userData://` 会由应用解析为当前平台的用户数据目录，因此同一份配置可以用于 Windows、Linux 和 macOS。软件升级不会覆盖或重复分发这些文件，当前 NSIS 配置卸载软件时也不会删除用户数据。
-
-配置仍兼容绝对路径以及相对于 `models.json` 的普通相对路径。需要使用其他配置文件时，在启动应用前设置 `MODELS_CONFIG_PATH`：
-
-```sh
-MODELS_CONFIG_PATH=/absolute/path/to/models.json npm run dev
-```
-
-原有的 `SENSEVOICE_CONFIG_PATH` 和 `YOLO26_CONFIG_PATH` 仍可分别覆盖对应模块，并兼容旧的单模块扁平 JSON 配置。
-
-修改模型配置后请重启应用。ONNX 模型必须是与当前 `sherpa-onnx` SenseVoice 加载器兼容的版本，并与 `tokens.txt` 配套。
-
-录音只会在用户点击开始识别后申请。macOS 使用系统麦克风授权并在应用签名中声明音频输入权限；Windows 检查系统的桌面应用麦克风隐私状态；Linux 通过 Electron 媒体权限和 `getUserMedia` 请求音频设备。AppImage 和 deb 本身没有额外的麦克风权限清单。
-
 ## 目录结构
 
 ```text
@@ -146,7 +100,7 @@ MODELS_CONFIG_PATH=/absolute/path/to/models.json npm run dev
 │       └── mod              API 实现及对应的参数、返回值和事件类型
 ├── src
 │   ├── api                  渲染进程接口封装
-│   ├── components           通用组件和设备协议模块
+│   ├── components           通用组件
 │   ├── router               路由和菜单配置
 │   ├── stores               Pinia 状态
 │   ├── styles               全局样式
@@ -161,7 +115,7 @@ MODELS_CONFIG_PATH=/absolute/path/to/models.json npm run dev
 
 应用分为三层：
 
-- 主进程：负责系统能力和原生能力，例如串口、`TCP`、`MQTT`、`SQLite`、文件和日志。
+- 主进程：负责系统能力和原生能力，例如串口、`TCP`、`MQTT`、`SQLite` 和日志。
 - 预加载脚本：通过 `contextBridge` 暴露白名单接口，渲染进程不直接访问 `Node.js`。
 - 渲染进程：负责页面、状态管理、设备操作界面和协议交互。
 

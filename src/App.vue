@@ -5,7 +5,6 @@ import {useRoute, useRouter} from 'vue-router'
 import {Expand, Monitor, Moon, Sunny} from '@element-plus/icons-vue'
 import { useThemeStore, type ThemePreference } from './stores/theme'
 import {menuItems} from './menu/menu'
-import DeviceConnectionsControl from './views/DeviceConnectionsControl.vue'
 
 const themeStore = useThemeStore()
 const { preference, resolvedTheme } = storeToRefs(themeStore)
@@ -88,7 +87,6 @@ const handleMenuSelect = (routeName: string) => {
             </div>
           </div>
         <div class="toolbar-actions">
-          <DeviceConnectionsControl />
           <el-segmented v-model="preference" :options="themeOptions" class="theme-toggle">
             <template #default="{item}">
               <div class="theme-option" :title="item.label" :aria-label="item.label">

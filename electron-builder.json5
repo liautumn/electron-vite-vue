@@ -3,12 +3,6 @@
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "appId": "88888888",
   "asar": true,
-  "asarUnpack": [
-    "node_modules/sherpa-onnx-*/**/*",
-    "node_modules/onnxruntime-node/**/*",
-    "node_modules/@img/**/*",
-    "node_modules/sharp/**/*"
-  ],
   "productName": "Autumn Electron",
   "directories": {
     "output": "release/${os}-${arch}-release/${version}"
@@ -18,20 +12,8 @@
     "dist-electron",
     "!node_modules/@rolldown/**/*"
   ],
-  "extraResources": [
-    {
-      "from": "config/models.json",
-      "to": "config/models.json"
-    }
-  ],
   "mac": {
     "icon": "public/icons/mac/icon.icns",
-    "entitlements": "electron/resources/entitlements.mac.plist",
-    "entitlementsInherit": "electron/resources/entitlements.mac.plist",
-    "extendInfo": {
-      "NSMicrophoneUsageDescription": "用于本地语音识别",
-      "NSCameraUsageDescription": "用于本地目标识别"
-    },
     "target": [
       "dmg"
     ],

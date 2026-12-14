@@ -3,10 +3,6 @@ import {registerTcpRenderer} from './mod/tcp'
 import {registerSerialRenderer} from './mod/serial'
 import {registerMqttRenderer} from './mod/mqtt'
 import {registerSqliteRenderer} from './mod/sqlite'
-import {registerSenseVoiceRenderer} from './mod/sensevoice'
-import {registerCameraRenderer} from './mod/camera'
-import {registerImageFilesRenderer} from './mod/image-files'
-import {registerYolo26Renderer} from './mod/yolo26'
 
 // 注册 mod
 registerIpcRenderer()
@@ -14,10 +10,6 @@ registerTcpRenderer()
 registerSerialRenderer()
 registerMqttRenderer()
 registerSqliteRenderer()
-registerSenseVoiceRenderer()
-registerCameraRenderer()
-registerImageFilesRenderer()
-registerYolo26Renderer()
 
 // ------------------------------------------------------------------
 // DOM Ready 工具函数

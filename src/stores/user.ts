@@ -11,11 +11,6 @@ const DEFAULT_PERMISSIONS = [
     'app:demos:rs232-tcp',
     'app:demos:mqtt',
     'app:demos:sqlite',
-    'app:demos:sensevoice',
-    'app:demos:guoxin-rfid',
-    'app:demos:lock',
-    'app:demos:led',
-    'app:demos:yolo26',
 ] as const
 
 const mergeDefaultPermissions = (list: string[] | undefined) => {

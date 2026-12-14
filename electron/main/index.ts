@@ -1,8 +1,5 @@
 // 从 electron 中导入核心模块
-import {app, BrowserWindow, shell, ipcMain, screen} from 'electron'
-
-// Node.js 的 ESM 模式下，用来创建 require
-import {createRequire} from 'node:module'
+import {app, BrowserWindow, shell} from 'electron'
 
 // 把 import.meta.url 转成文件路径
 import {fileURLToPath} from 'node:url'
@@ -18,17 +15,9 @@ import {registerSerial} from './mod/serial'
 import {registerTcp} from './mod/tcp'
 import {registerMqtt} from './mod/mqtt'
 import {registerSqlite} from './mod/sqlite'
-import {disposeSenseVoice, registerSenseVoice} from './mod/sensevoice'
-import {registerCamera} from './mod/camera'
-import {registerImageFiles} from './mod/image-files'
-import {disposeYolo26, registerYolo26} from './mod/yolo26'
 import log, {getLogDirectory, getLogFilePath} from './utils/logger'
-import {registerMediaAccess} from './utils/media-access'
 
 app.commandLine.appendSwitch('remote-debugging-port', '9229')
-
-// 在 ESM 中手动创建 require（兼容老库）
-const require = createRequire(import.meta.url)
 
 // 在 ESM 中模拟 __dirname
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -171,15 +160,10 @@ async function createWindow() {
     win = window
 
     // 注册 mod
-    registerMediaAccess(window)
-    registerCamera(window)
-    registerImageFiles(window)
     registerSerial(window)
     registerTcp(window)
     registerMqtt(window)
     registerSqlite()
-    registerSenseVoice(window)
-    registerYolo26(window)
 
     // =======================
     // 加载页面（开发 / 生产）
@@ -223,49 +207,6 @@ app.whenReady()
     .catch(error => {
         log.error('Failed to create the main window', error)
     })
-
-let shutdownStarted = false
-let shutdownCompleted = false
-const SHUTDOWN_TIMEOUT_MS = 5000
-
-const disposeWithTimeout = () => new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(
-        () => reject(new Error(`Resource disposal timed out after ${SHUTDOWN_TIMEOUT_MS} ms`)),
-        SHUTDOWN_TIMEOUT_MS
-    )
-    void Promise.all([
-        disposeSenseVoice(),
-        disposeYolo26(),
-    ]).then(
-        () => {
-            clearTimeout(timeout)
-            resolve()
-        },
-        error => {
-            clearTimeout(timeout)
-            reject(error)
-        }
-    )
-})
-
-app.on('before-quit', event => {
-    if (shutdownCompleted) return
-
-    event.preventDefault()
-    if (shutdownStarted) return
-    shutdownStarted = true
-    log.info('Application shutdown started')
-
-    void disposeWithTimeout()
-        .catch(error => {
-            log.error('Application resource disposal failed', error)
-        })
-        .finally(() => {
-            shutdownCompleted = true
-            log.info('Application shutdown completed')
-            app.quit()
-        })
-})
 
 // 所有窗口关闭时触发
 app.on('window-all-closed', () => {

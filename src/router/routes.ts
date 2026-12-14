@@ -1,14 +1,9 @@
 import {RouterView, type RouteRecordRaw} from 'vue-router'
 import HomeView from '../views/HomeView.vue'
-import GuoxinRfidView from '../views/GuoxinRfidView.vue'
-import LedDemoView from '../views/LedDemoView.vue'
-import LockView from '../views/LockView.vue'
 import MqttDemoView from '../views/MqttDemoView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 import Rs232TcpView from '../views/Rs232TcpView.vue'
-import SenseVoiceDemoView from '../views/SenseVoiceDemoView.vue'
 import SqliteDemoView from '../views/SqliteDemoView.vue'
-import Yolo26DemoView from '../views/Yolo26DemoView.vue'
 
 export const routes: RouteRecordRaw[] = [
     {
@@ -65,56 +60,6 @@ export const routes: RouteRecordRaw[] = [
                 meta: {
                     title: 'SQLite CRUD Demo',
                     permission: 'app:demos:sqlite',
-                },
-            },
-            {
-                path: 'sensevoice-demo',
-                name: 'sensevoice-demo',
-                component: SenseVoiceDemoView,
-                alias: '/sensevoice-demo',
-                meta: {
-                    title: 'SenseVoice 语音识别',
-                    permission: 'app:demos:sensevoice',
-                },
-            },
-            {
-                path: 'guoxin-rfid-demo',
-                name: 'guoxin-rfid-demo',
-                component: GuoxinRfidView,
-                alias: '/guoxin-rfid-demo',
-                meta: {
-                    title: '国芯 RFID 测试',
-                    permission: 'app:demos:guoxin-rfid',
-                },
-            },
-            {
-                path: 'lock-demo',
-                name: 'lock-demo',
-                component: LockView,
-                alias: '/lock-demo',
-                meta: {
-                    title: 'Lock 锁控板 测试',
-                    permission: 'app:demos:lock',
-                },
-            },
-            {
-                path: 'led-demo',
-                name: 'led-demo',
-                component: LedDemoView,
-                alias: '/led-demo',
-                meta: {
-                    title: 'LED 指示灯控制',
-                    permission: 'app:demos:led',
-                },
-            },
-            {
-                path: 'yolo26-demo',
-                name: 'yolo26-demo',
-                component: Yolo26DemoView,
-                alias: '/yolo26-demo',
-                meta: {
-                    title: 'YOLO26 ONNX 测试',
-                    permission: 'app:demos:yolo26',
                 },
             },
         ],

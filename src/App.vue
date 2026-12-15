@@ -4,10 +4,19 @@ import { storeToRefs } from 'pinia'
 import {useRoute, useRouter} from 'vue-router'
 import {Expand, Monitor, Moon, Sunny} from '@element-plus/icons-vue'
 import { useThemeStore, type ThemePreference } from './stores/theme'
+import { useLocaleStore } from './stores/locale'
+import type { AppLocale } from './i18n'
 import {menuItems} from './menu/menu'
 
 const themeStore = useThemeStore()
 const { preference, resolvedTheme } = storeToRefs(themeStore)
+
+const localeStore = useLocaleStore()
+const { locale } = storeToRefs(localeStore)
+const localeOptions: { label: string; value: AppLocale }[] = [
+  { label: '简体中文', value: 'zh' },
+  { label: 'English', value: 'en' },
+]
 
 const themeOptions: { label: string; value: ThemePreference }[] = [
   { label: '跟随系统', value: 'system' },
@@ -87,6 +96,9 @@ const handleMenuSelect = (routeName: string) => {
             </div>
           </div>
         <div class="toolbar-actions">
+          <el-select v-model="locale" class="locale-select" aria-label="语言">
+            <el-option v-for="item in localeOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
           <el-segmented v-model="preference" :options="themeOptions" class="theme-toggle">
             <template #default="{item}">
               <div class="theme-option" :title="item.label" :aria-label="item.label">
@@ -231,6 +243,11 @@ const handleMenuSelect = (routeName: string) => {
   align-items: center;
   flex: none;
   gap: 12px;
+}
+
+.locale-select {
+  flex: none;
+  width: 120px;
 }
 
 .theme-toggle {

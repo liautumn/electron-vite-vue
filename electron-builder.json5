@@ -3,6 +3,10 @@
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
   "appId": "88888888",
   "asar": true,
+  "electronLanguages": [
+    "en",
+    "zh-CN"
+  ],
   "productName": "Autumn Electron",
   "directories": {
     "output": "release/${os}-${arch}-release/${version}"

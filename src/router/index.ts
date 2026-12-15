@@ -17,7 +17,7 @@ const router = createRouter({
 
 const baseTitle = 'electron-vite-vue' // 标题前缀
 
-router.beforeEach((to, _from, next) => {
+router.beforeEach((to) => {
     document.title = to.meta?.title ? `${to.meta.title} | ${baseTitle}` : baseTitle // 设置标题
 
     const userStore = useUserStore() // 读取登录/权限
@@ -31,20 +31,16 @@ router.beforeEach((to, _from, next) => {
     const token = unref(userStore.token) // 当前 token
 
     if (requiresAuth && !token) { // 需要登录但无 token
-        next({name: 'home'})
-        return
+        return {name: 'home'}
     }
 
     if (requiredPermissions.length) { // 权限校验
         const allowed = requiredPermissions.every(code => userStore.hasPermission(code))
         if (!allowed) {
             console.warn(`[router] no permission for route ${to.fullPath}`)
-            next({name: 'home'})
-            return
+            return {name: 'home'}
         }
     }
-
-    next()
 })
 
 export default router

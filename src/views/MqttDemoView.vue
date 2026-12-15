@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref} from 'vue'
+import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
 import type { IpcRendererEvent } from 'electron'
 import type {MqttMessageEvent, MqttQoS, MqttSubscriptionGrant} from '../../electron/preload/mod/mqtt'
 
@@ -12,6 +12,16 @@ type SelectOption<T = string | number | boolean> = {
 defineOptions({name: 'mqtt-demo'})
 
 type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'offline'
+
+type ChatMessage = {
+    id: number
+    direction: 'send' | 'receive'
+    timestamp: string
+    topic: string
+    payload: string
+    qos: number
+    retain: boolean
+}
 
 const qosOptions: SelectOption<MqttQoS>[] = [
     {label: 'QoS 0', value: 0},
@@ -37,26 +47,11 @@ const retain = ref(false)
 
 const connectionState = ref<ConnectionState>('disconnected')
 const log = ref('')
-const messages = ref<MqttMessageEvent[]>([])
+const chatMessages = ref<ChatMessage[]>([])
+const chatBox = ref<HTMLElement | null>(null)
+let chatId = 0
 
 const isConnected = computed(() => connectionState.value === 'connected')
-const messageRecordsText = computed(() => {
-    if (!messages.value.length) return ''
-
-    return JSON.stringify(
-        messages.value.map(message => ({
-            timestamp: message.timestamp,
-            topic: message.topic,
-            qos: message.qos,
-            retain: message.retain,
-            dup: message.dup,
-            payload: tryParseJson(message.payloadText),
-            payloadHex: message.payloadHex,
-        })),
-        null,
-        2
-    )
-})
 
 const statusLabel = computed(() => {
     if (connectionState.value === 'connecting') return '连接中'
@@ -74,15 +69,18 @@ const statusColor = computed(() => {
     return 'danger'
 })
 
-const tryParseJson = (value: string) => {
-    const content = value.trim()
-    if (!content) return ''
+const appendChat = (message: Omit<ChatMessage, 'id'>) => {
+    chatMessages.value.push({id: ++chatId, ...message})
+    if (chatMessages.value.length > 20) chatMessages.value.splice(0, chatMessages.value.length - 20)
+    void nextTick(() => {
+        chatBox.value?.scrollTo({top: chatBox.value.scrollHeight})
+    })
+}
 
-    try {
-        return JSON.parse(content)
-    } catch {
-        return value
-    }
+const formatTime = (iso: string) => {
+    const date = new Date(iso)
+    const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
 }
 
 const appendLog = (message: string) => {
@@ -173,14 +171,23 @@ const publish = async () => {
         return
     }
 
+    const payload = publishPayload.value
     try {
         await window.mqtt.publish({
             topic,
-            payload: publishPayload.value,
+            payload,
             qos: publishQos.value,
             retain: retain.value,
         })
-        appendLog(`发布成功: ${topic} -> ${publishPayload.value || '(empty)'}`)
+        appendChat({
+            direction: 'send',
+            timestamp: new Date().toISOString(),
+            topic,
+            payload,
+            qos: publishQos.value,
+            retain: retain.value,
+        })
+        appendLog(`发布成功: ${topic} -> ${payload || '(empty)'}`)
     } catch (error) {
         appendLog(`发布失败: ${normalizeError(error)}`)
     }
@@ -191,7 +198,7 @@ const clearLog = () => {
 }
 
 const clearMessages = () => {
-    messages.value = []
+    chatMessages.value = []
 }
 
 const disposers: Array<() => void> = []
@@ -220,7 +227,14 @@ onMounted(() => {
             appendLog(`MQTT 错误: ${message}`)
         }),
         window.mqtt.onMessage((_event: IpcRendererEvent, message: MqttMessageEvent) => {
-            messages.value = [message, ...messages.value].slice(0, 20)
+            appendChat({
+                direction: 'receive',
+                timestamp: message.timestamp,
+                topic: message.topic,
+                payload: message.payloadText,
+                qos: message.qos,
+                retain: message.retain,
+            })
             appendLog(`收到消息: ${message.topic} -> ${message.payloadText || '(empty)'}`)
         })
     )
@@ -299,14 +313,30 @@ onUnmounted(() => {
 
           <div class="panel-fill">
             <div class="output-header">
-              <span class="output-title">订阅消息</span>
+              <span class="output-title">消息记录</span>
               <div class="action-buttons">
-                <el-tag effect="dark">JSON</el-tag>
                 <el-button type="primary" link @click="clearMessages">清空消息</el-button>
               </div>
             </div>
-            <div class="output-box output-box--fill output-box--records">
-              <pre class="output-content">{{ messageRecordsText || '暂无消息' }}</pre>
+            <div ref="chatBox" class="output-box output-box--fill output-box--records chat-box">
+              <div v-if="!chatMessages.length" class="chat-empty">暂无消息</div>
+              <div
+                v-for="item in chatMessages"
+                :key="item.id"
+                class="chat-row"
+                :class="item.direction === 'send' ? 'chat-row--send' : 'chat-row--receive'"
+              >
+                <div class="chat-bubble">
+                  <div class="chat-meta">
+                    <span>{{ item.direction === 'send' ? '发送' : '接收' }}</span>
+                    <span>{{ formatTime(item.timestamp) }}</span>
+                  </div>
+                  <div class="chat-topic">
+                    {{ item.topic }} · QoS {{ item.qos }}<template v-if="item.retain"> · Retain</template>
+                  </div>
+                  <pre class="chat-payload">{{ item.payload || '(empty)' }}</pre>
+                </div>
+              </div>
             </div>
           </div>
         </el-form>
@@ -474,6 +504,60 @@ onUnmounted(() => {
   min-height: 140px;
   resize: none;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+
+.chat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-empty {
+  color: var(--el-text-color-placeholder);
+  font-size: 13px;
+}
+
+.chat-row {
+  display: flex;
+}
+
+.chat-row--send {
+  justify-content: flex-end;
+}
+
+.chat-bubble {
+  max-width: 85%;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: var(--el-fill-color-light);
+  font-size: 13px;
+}
+
+.chat-row--send .chat-bubble {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+}
+
+.chat-meta,
+.chat-topic {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.chat-topic {
+  margin-top: 2px;
+}
+
+.chat-payload {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  line-height: 1.4;
 }
 
 @media (max-width: 1100px) {

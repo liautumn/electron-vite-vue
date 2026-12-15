@@ -58,7 +58,7 @@ export const routes: RouteRecordRaw[] = [
                 component: SqliteDemoView,
                 alias: '/sqlite-demo',
                 meta: {
-                    title: 'SQLite CRUD Demo',
+                    title: 'SQLite Demo',
                     permission: 'app:demos:sqlite',
                 },
             },

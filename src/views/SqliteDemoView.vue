@@ -189,7 +189,7 @@ onMounted(async () => {
       <div class="panel-section">
         <div class="header">
           <div>
-            <p class="title">SQLite CRUD Demo</p>
+            <p class="title">SQLite Demo</p>
           </div>
           <div class="actions">
             <el-button :icon="Refresh" @click="loadUsers">刷新列表</el-button>

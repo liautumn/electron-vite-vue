@@ -375,8 +375,11 @@ onUnmounted(() => {
 <style scoped>
 .panel-grid {
   display: grid;
+  flex: 1;
   gap: 16px;
   grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 0;
 }
 
 .workspace-section {
@@ -479,7 +482,6 @@ onUnmounted(() => {
   background: var(--el-fill-color-blank);
   padding: 12px;
   min-height: 260px;
-  max-height: 360px;
 }
 
 .output-box--fill {
@@ -488,7 +490,6 @@ onUnmounted(() => {
 
 .output-box--records {
   min-height: 220px;
-  max-height: 320px;
 }
 
 .output-content {

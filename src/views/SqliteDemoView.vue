@@ -26,7 +26,7 @@ const form = reactive({
 })
 const pagination = ref({
   page: 1,
-  rowsPerPage: 10,
+  rowsPerPage: 15,
   rowsNumber: 0,
 })
 
@@ -187,25 +187,21 @@ onMounted(async () => {
   <div class="workspace-page">
     <el-card shadow="never" class="panel">
       <div class="panel-section">
-        <div class="header">
-          <div>
-            <p class="title">SQLite Demo</p>
+        <div class="toolbar">
+          <div class="search-row">
+            <el-input
+              v-model="keyword"
+              clearable
+              placeholder="按姓名/邮箱搜索"
+              @keyup.enter="handleSearch"
+            />
+            <el-button type="primary" @click="handleSearch">搜索</el-button>
+            <el-button type="primary" plain @click="handleResetSearch">清空</el-button>
           </div>
           <div class="actions">
             <el-button :icon="Refresh" @click="loadUsers">刷新列表</el-button>
             <el-button type="primary" :icon="Plus" @click="handleCreate">新增</el-button>
           </div>
-        </div>
-
-        <div class="search-row">
-          <el-input
-            v-model="keyword"
-            clearable
-            placeholder="按姓名/邮箱搜索"
-            @keyup.enter="handleSearch"
-          />
-          <el-button type="primary" @click="handleSearch">搜索</el-button>
-          <el-button type="primary" plain @click="handleResetSearch">清空</el-button>
         </div>
 
         <el-table v-loading="loading" :data="users" border stripe class="table">
@@ -242,7 +238,7 @@ onMounted(async () => {
         <el-pagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.rowsPerPage"
-          :page-sizes="[5, 10, 20, 50]"
+          :page-sizes="[5, 10, 15, 20, 50]"
           :total="pagination.rowsNumber"
           layout="total, sizes, prev, pager, next"
           background
@@ -295,27 +291,31 @@ onMounted(async () => {
   background: var(--app-surface);
   border-color: var(--app-border);
   border-radius: var(--el-border-radius-base);
-  margin: 0 auto;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+
+.panel :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 .panel-section {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 16px;
 }
 
-.header {
+.toolbar {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: space-between;
-}
-
-.title {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 0;
 }
 
 .editor-form .el-input-number {
@@ -325,6 +325,7 @@ onMounted(async () => {
 .search-row {
   align-items: center;
   display: grid;
+  flex: 1;
   gap: 10px;
   grid-template-columns: minmax(0, 1fr) auto auto;
   max-width: 560px;
@@ -355,10 +356,6 @@ onMounted(async () => {
 }
 
 @media (max-width: 640px) {
-  .header {
-    flex-wrap: wrap;
-  }
-
   .search-row {
     display: flex;
     flex-wrap: wrap;

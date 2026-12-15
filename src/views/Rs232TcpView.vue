@@ -598,8 +598,22 @@ onUnmounted(() => {
 <style scoped>
 .page-stack {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
+}
+
+.page-stack > .workspace-section:last-child {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-stack > .workspace-section:last-child > .panel-stack {
+  flex: 1;
+  min-height: 0;
 }
 
 .connection-form {

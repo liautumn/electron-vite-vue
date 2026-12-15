@@ -262,14 +262,17 @@ const handleMenuSelect = (routeName: string) => {
 
 .app-page-container {
   background: var(--el-bg-color-page);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   overflow: auto;
-  padding: 24px 28px;
+  padding: 16px 20px;
 }
 
 .app-content {
-  margin: 0 auto;
-  max-width: 1440px;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   width: 100%;
 }
 
@@ -324,7 +327,7 @@ const handleMenuSelect = (routeName: string) => {
   }
 
   .app-page-container {
-    padding: 20px 16px;
+    padding: 14px 16px;
   }
 
   .app-footer {

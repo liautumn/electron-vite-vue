@@ -58,6 +58,9 @@ body {
 
 .workspace-page {
     min-width: 0;
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
 }
 
 .workspace-section {
@@ -164,8 +167,14 @@ body {
     overflow-wrap: anywhere;
 }
 
+.workspace-page .log-textarea {
+    display: flex;
+    flex: 1;
+    min-height: 220px;
+}
+
 .workspace-page .log-textarea textarea {
-    height: clamp(220px, 36vh, 420px);
+    height: 100%;
     line-height: 1.65;
     padding: 12px;
 }

@@ -23,30 +23,31 @@
   },
   "devDependencies": {
     "@element-plus/icons-vue": "^2.3.2",
-    "@types/better-sqlite3": "^7.6.13",
+    "@types/better-sqlite3": "^9.6.0",
     "@vitejs/plugin-vue": "^6.0.6",
+    "@vue/devtools-api": "^8.2.1",
     "axios": "^1.15.0",
-    "electron": "^41.10.7",
+    "electron": "^45.7.0",
     "electron-builder": "^26.8.1",
     "element-plus": "^2.14.5",
-    "pinia": "^3.0.4",
+    "pinia": "^4.1.0",
     "pinia-plugin-persistedstate": "^4.7.1",
     "sass-embedded": "^1.93.2",
     "typescript": "^6.0.3",
-    "vite": "^8.0.8",
-    "vite-plugin-electron": "^0.29.1",
+    "vite": "^8.4.3",
+    "vite-plugin-electron": "^1.2.0",
     "vue": "^3.5.32",
     "vue-i18n": "^11.3.2",
     "vue-router": "^5.0.4",
     "vue-tsc": "^3.2.6"
   },
   "dependencies": {
-    "better-sqlite3": "^12.9.0",
+    "better-sqlite3": "^13.2.0",
     "electron-log": "^5.4.3",
     "mqtt": "^5.15.1",
     "serialport": "^13.0.0"
   },
   "allowScripts": {
-    "electron@41.10.7": true
+    "electron@45.7.0": true
   }
 }

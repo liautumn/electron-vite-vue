@@ -2,9 +2,17 @@ import { contextBridge, ipcRenderer } from 'electron'
 
 export type SerialSessionId = number
 
+export type SerialDataBits = 7 | 8
+export type SerialParity = 'none' | 'even' | 'odd'
+export type SerialStopBits = 1 | 2
+
 export interface SerialOpenOptions {
   path: string
   baudRate: number
+  dataBits?: SerialDataBits
+  parity?: SerialParity
+  stopBits?: SerialStopBits
+  rtscts?: boolean
 }
 
 export interface SerialOpenRequest extends SerialOpenOptions {

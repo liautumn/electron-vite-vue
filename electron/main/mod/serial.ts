@@ -85,6 +85,10 @@ const bindPortEvents = (sessionId: number, options: SerialOpenOptions, target: S
       sessionId,
       path: options.path,
       baudRate: options.baudRate,
+      dataBits: options.dataBits,
+      parity: options.parity,
+      stopBits: options.stopBits,
+      rtscts: options.rtscts,
     })
     sendToRenderer('serial:open', { sessionId })
   })
@@ -141,6 +145,10 @@ export function registerSerial(mainWindow: BrowserWindow) {
       sessionId,
       path: options.path,
       baudRate: options.baudRate,
+      dataBits: options.dataBits,
+      parity: options.parity,
+      stopBits: options.stopBits,
+      rtscts: options.rtscts,
     })
 
     await closePort(sessionId, true)
@@ -148,6 +156,10 @@ export function registerSerial(mainWindow: BrowserWindow) {
     const nextPort = new SerialPort({
       path: options.path,
       baudRate: options.baudRate,
+      dataBits: options.dataBits ?? 8,
+      parity: options.parity ?? 'none',
+      stopBits: options.stopBits ?? 1,
+      rtscts: options.rtscts ?? false,
       autoOpen: true,
     })
 

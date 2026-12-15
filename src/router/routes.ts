@@ -38,7 +38,7 @@ export const routes: RouteRecordRaw[] = [
                 component: Rs232TcpView,
                 alias: '/rs232-tcp-demo',
                 meta: {
-                    title: 'RS232/TCP 通讯',
+                    title: '串口/TCP 通信',
                     permission: 'app:demos:rs232-tcp',
                 },
             },

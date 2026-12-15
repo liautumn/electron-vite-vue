@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
-import {Connection, Delete, Refresh, Position} from '@element-plus/icons-vue'
+import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
+import type { InputInstance } from 'element-plus'
+import { Clock, Connection, Delete, Position, Refresh } from '@element-plus/icons-vue'
+import type { SerialDataBits, SerialParity, SerialStopBits } from '../../electron/preload/mod/serial'
 
 type SelectOption<T = string | number | boolean> = {
   label: string
@@ -22,23 +24,61 @@ type ErrorEvent = SessionEvent & {
 
 defineOptions({name: 'rs232-tcp-demo'})
 
-type Mode = 'rs232' | 'tcp'
+type Mode = 'serial' | 'tcp'
+type DisplayFormat = 'text' | 'hex' | 'both'
+type LineEnding = 'none' | 'cr' | 'lf' | 'crlf'
+type SendHistoryItem = { value: string; hex: boolean }
 
 const SESSION_ID = 0
 
 const modeOptions = [
-  {label: 'RS232', value: 'rs232'},
+  {label: '串口', value: 'serial'},
   {label: 'TCP', value: 'tcp'}
 ]
 
-const mode = ref<Mode>('tcp')
+const baudOptions = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
+const dataBitsOptions: SelectOption<SerialDataBits>[] = [
+  {label: '7', value: 7},
+  {label: '8', value: 8}
+]
+const parityOptions: SelectOption<SerialParity>[] = [
+  {label: '无', value: 'none'},
+  {label: '偶校验', value: 'even'},
+  {label: '奇校验', value: 'odd'}
+]
+const stopBitsOptions: SelectOption<SerialStopBits>[] = [
+  {label: '1', value: 1},
+  {label: '2', value: 2}
+]
+const flowControlOptions: SelectOption<'none' | 'hardware'>[] = [
+  {label: '无', value: 'none'},
+  {label: '硬件', value: 'hardware'}
+]
+const displayFormatOptions: SelectOption<DisplayFormat>[] = [
+  {label: '文本', value: 'text'},
+  {label: '十六进制', value: 'hex'},
+  {label: '文本+十六进制', value: 'both'}
+]
+const lineEndingOptions: SelectOption<LineEnding>[] = [
+  {label: '无', value: 'none'},
+  {label: 'CR (\\r)', value: 'cr'},
+  {label: 'LF (\\n)', value: 'lf'},
+  {label: 'CR+LF (\\r\\n)', value: 'crlf'}
+]
+
+const mode = ref<Mode>('serial')
 const log = ref('')
+const logRef = ref<InputInstance>()
 
 const serialConnected = ref(false)
 const tcpConnected = ref(false)
 
 const portPath = ref('')
-const baudRate = ref(9600)
+const baudRate = ref<number>(9600)
+const dataBits = ref<SerialDataBits>(8)
+const parity = ref<SerialParity>('none')
+const stopBits = ref<SerialStopBits>(1)
+const flowControl = ref<'none' | 'hardware'>('none')
 const comList = ref<SelectOption<string>[]>([
   {value: '', label: '请选择串口'}
 ])
@@ -46,25 +86,111 @@ const comList = ref<SelectOption<string>[]>([
 const host = ref('')
 const tcpPort = ref(8160)
 
-// 规范化 HEX 输入，便于校验与发送。
-const normalizeHex = (input: string) => input.replace(/\s+/g, '').toUpperCase()
-const isValidHex = (hex: string) =>
-  hex.length % 2 === 0 && /^[0-9A-F]+$/.test(hex)
-// 统一日志追加，确保格式一致。
-const appendLog = (message: string) => {
-  log.value += `${message}\n`
-}
+const sendInput = ref('')
+const hexSend = ref(true)
+const lineEnding = ref<LineEnding>('none')
+const autoSend = ref(false)
+const sendInterval = ref(1000)
+const displayFormat = ref<DisplayFormat>('hex')
+const autoScroll = ref(true)
+const historyVisible = ref(false)
+const sendHistory = ref<SendHistoryItem[]>([])
 
-const sendHex = ref('')
+const bytesSent = ref(0)
+const bytesReceived = ref(0)
+const elapsedSeconds = ref(0)
 
-const isRs232 = computed(() => mode.value === 'rs232')
-const modeLabel = computed(() => (isRs232.value ? 'RS232' : 'TCP'))
-
+const isSerial = computed(() => mode.value === 'serial')
+const modeLabel = computed(() => (isSerial.value ? '串口' : 'TCP'))
 const isConnected = computed(() =>
-  isRs232.value ? serialConnected.value : tcpConnected.value
+  isSerial.value ? serialConnected.value : tcpConnected.value
+)
+const durationText = computed(() => {
+  const total = elapsedSeconds.value
+  const h = String(Math.floor(total / 3600)).padStart(2, '0')
+  const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0')
+  const s = String(total % 60).padStart(2, '0')
+  return `${h}:${m}:${s}`
+})
+const dataRate = computed(() =>
+  Math.round(bytesReceived.value / Math.max(elapsedSeconds.value, 1))
+)
+const sendPlaceholder = computed(() =>
+  hexSend.value ? '输入 HEX，例如 AA 01 02' : '输入要发送的数据'
 )
 
-// 刷新 RS232 串口列表。
+// 规范化 HEX 输入，便于校验与发送。
+const normalizeHex = (input: string) => input.replace(/\s+/g, '').toUpperCase()
+const isValidHex = (hex: string) => hex.length % 2 === 0 && /^[0-9A-F]+$/.test(hex)
+const formatHex = (hex: string) => normalizeHex(hex).match(/.{1,2}/g)?.join(' ') ?? ''
+const bytesToHex = (bytes: Uint8Array) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+const hexToBytes = (hex: string) => {
+  const normalized = normalizeHex(hex)
+  const bytes = new Uint8Array(normalized.length / 2)
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(normalized.slice(i * 2, i * 2 + 2), 16)
+  }
+  return bytes
+}
+const decodeText = (hex: string) => new TextDecoder().decode(hexToBytes(hex))
+const escapeText = (text: string) => text.replace(/\r/g, '\\r').replace(/\n/g, '\\n')
+
+// 按当前显示格式转换 HEX 数据。
+const formatPayload = (hex: string) => {
+  if (displayFormat.value === 'hex') return formatHex(hex)
+  const text = escapeText(decodeText(hex))
+  if (displayFormat.value === 'text') return text
+  return `${text} | HEX: ${formatHex(hex)}`
+}
+
+// 精确到毫秒的时间戳。
+const formatTimestamp = (date = new Date()) => {
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
+}
+// 统一日志追加，确保格式一致。
+const appendLog = (message: string) => {
+  log.value += `[${formatTimestamp()}] ${message}\n`
+}
+
+watch(log, async () => {
+  if (!autoScroll.value) return
+  await nextTick()
+  const textarea = logRef.value?.textarea
+  if (textarea) textarea.scrollTop = textarea.scrollHeight
+})
+
+// 连接统计。
+let statsTimer: ReturnType<typeof setInterval> | null = null
+let statsOwner: Mode | null = null
+let connectedAt = 0
+
+const stopStats = (owner?: Mode) => {
+  if (owner && statsOwner && statsOwner !== owner) return
+  if (statsTimer) {
+    clearInterval(statsTimer)
+    statsTimer = null
+  }
+  if (statsOwner) {
+    elapsedSeconds.value = Math.floor((Date.now() - connectedAt) / 1000)
+    statsOwner = null
+  }
+}
+
+const startStats = (owner: Mode) => {
+  stopStats()
+  bytesSent.value = 0
+  bytesReceived.value = 0
+  elapsedSeconds.value = 0
+  statsOwner = owner
+  connectedAt = Date.now()
+  statsTimer = setInterval(() => {
+    elapsedSeconds.value = Math.floor((Date.now() - connectedAt) / 1000)
+  }, 1000)
+}
+
+// 刷新串口列表。
 const refreshPorts = async () => {
   comList.value = [{value: '', label: '请选择串口'}]
   try {
@@ -90,93 +216,165 @@ const connectSerial = () => {
   window.serial.open({
     sessionId: SESSION_ID,
     path: portPath.value,
-    baudRate: baudRate.value
+    baudRate: Number(baudRate.value),
+    dataBits: dataBits.value,
+    parity: parity.value,
+    stopBits: stopBits.value,
+    rtscts: flowControl.value === 'hardware'
   })
 }
 
 const connectTcp = () => {
-  if (!host.value || !tcpPort.value) {
+  const targetHost = host.value.trim()
+  if (!targetHost || !tcpPort.value) {
     appendLog('请填写 TCP 地址与端口')
     return
   }
   window.tcp.connect({
     sessionId: SESSION_ID,
-    host: host.value,
+    host: targetHost,
     port: tcpPort.value
   })
 }
 
 const connect = () => {
-  if (isRs232.value) {
+  if (isSerial.value) {
     connectSerial()
     return
   }
   connectTcp()
 }
 
-const disconnect = () => {
-  if (isRs232.value) {
+const closeByMode = (target: Mode) => {
+  if (target === 'serial') {
     window.serial.getSessionById(SESSION_ID).close()
     return
   }
   window.tcp.getSessionById(SESSION_ID).disconnect()
 }
 
-// 校验 HEX 并按当前模式发送。
-const sendData = () => {
-  const payload = normalizeHex(sendHex.value)
-  if (!payload) return
-  if (!isValidHex(payload)) {
-    appendLog('发送内容不是有效的 HEX')
-    return
+const disconnect = () => {
+  closeByMode(mode.value)
+}
+
+// 按当前模式构造要发送的字节。
+const buildPayload = () => {
+  const raw = sendInput.value.trim()
+  if (!raw) return null
+
+  if (hexSend.value) {
+    const hex = normalizeHex(raw)
+    if (!isValidHex(hex)) {
+      appendLog('发送内容不是有效的 HEX')
+      return null
+    }
+    return {bytes: hexToBytes(hex), hex, input: raw}
   }
+
+  const endings: Record<LineEnding, string> = {
+    none: '',
+    cr: '\r',
+    lf: '\n',
+    crlf: '\r\n'
+  }
+  const bytes = new TextEncoder().encode(`${raw}${endings[lineEnding.value]}`)
+  return {bytes, hex: bytesToHex(bytes), input: raw}
+}
+
+const addHistory = (item: SendHistoryItem) => {
+  sendHistory.value = [
+    item,
+    ...sendHistory.value.filter((entry) => !(entry.value === item.value && entry.hex === item.hex))
+  ].slice(0, 20)
+}
+
+// 校验并按当前模式发送。
+const sendData = async () => {
+  const payload = buildPayload()
+  if (!payload) return
 
   if (!isConnected.value) {
     appendLog(`${modeLabel.value} 未连接`)
     return
   }
 
-  if (isRs232.value) {
-    window.serial.getSessionById(SESSION_ID).write(payload)
-  } else {
-    window.tcp.getSessionById(SESSION_ID).write(payload)
+  const session = isSerial.value
+    ? window.serial.getSessionById(SESSION_ID)
+    : window.tcp.getSessionById(SESSION_ID)
+  const ok = await session.write(payload.hex)
+  if (!ok) {
+    appendLog(`${modeLabel.value} 发送失败`)
+    return
   }
-  appendLog(`${modeLabel.value} TX: ${payload}`)
+
+  bytesSent.value += payload.bytes.length
+  appendLog(`${modeLabel.value} TX: ${formatPayload(payload.hex)}`)
+  addHistory({value: payload.input, hex: hexSend.value})
 }
 
+const clearSendInput = () => {
+  sendInput.value = ''
+}
+
+const useHistory = (item: SendHistoryItem) => {
+  sendInput.value = item.value
+  hexSend.value = item.hex
+  historyVisible.value = false
+}
+
+const clearHistory = () => {
+  sendHistory.value = []
+}
+
+// 自动发送定时器。
+let autoSendTimer: ReturnType<typeof setInterval> | null = null
+
+const stopAutoSend = () => {
+  if (autoSendTimer) {
+    clearInterval(autoSendTimer)
+    autoSendTimer = null
+  }
+}
+
+const startAutoSend = () => {
+  stopAutoSend()
+  const interval = Math.max(100, Number(sendInterval.value) || 1000)
+  autoSendTimer = setInterval(() => {
+    if (isConnected.value && sendInput.value.trim()) {
+      void sendData()
+    }
+  }, interval)
+}
+
+watch(autoSend, (enabled) => {
+  if (enabled) startAutoSend()
+  else stopAutoSend()
+})
+
+watch(sendInterval, () => {
+  if (autoSend.value) startAutoSend()
+})
+
 // 统一接收日志。
-const handleRx = (source: 'RS232' | 'TCP', data: string) => {
-  const text = String(data).trim()
-  if (!text) return
-  appendLog(`${source} RX: ${text}`)
+const handleRx = (source: string, data: string) => {
+  const hex = normalizeHex(String(data))
+  if (!hex) return
+  bytesReceived.value += Math.floor(hex.length / 2)
+  appendLog(`${source} RX: ${formatPayload(hex)}`)
 }
 
 const clearLog = () => {
   log.value = ''
 }
 
-// 按模式关闭连接。
-const closeByMode = (target: Mode) => {
-  if (target === 'rs232') {
-    window.serial.getSessionById(SESSION_ID).close()
-    return
-  }
-  window.tcp.getSessionById(SESSION_ID).disconnect()
-}
-
-// 切换模式时清理旧连接并准备新模式。
+// 切换模式时关闭旧连接。
 watch(mode, (next, prev) => {
   closeByMode(prev)
-  if (next === 'rs232') {
-    refreshPorts()
-  }
 })
 
 // 注册 IPC 事件监听。
 onMounted(() => {
-  if (mode.value === 'rs232') {
-    refreshPorts()
-  }
+  refreshPorts()
 
   const serialSession = window.serial.getSessionById(SESSION_ID)
   const tcpSession = window.tcp.getSessionById(SESSION_ID)
@@ -184,29 +382,33 @@ onMounted(() => {
 
   disposers.push(serialSession.onOpen(() => {
     serialConnected.value = true
-    appendLog('RS232 已连接')
+    startStats('serial')
+    appendLog('串口 已连接')
   }))
 
   disposers.push(serialSession.onClose(() => {
     serialConnected.value = false
-    appendLog('RS232 已断开')
+    stopStats('serial')
+    appendLog('串口 已断开')
   }))
 
   disposers.push(serialSession.onData((payload: DataEvent) => {
-    handleRx('RS232', payload.data)
+    handleRx('串口', payload.data)
   }))
 
   disposers.push(serialSession.onError((payload: ErrorEvent) => {
-    appendLog(`RS232 错误: ${payload.message}`)
+    appendLog(`串口 错误: ${payload.message}`)
   }))
 
   disposers.push(tcpSession.onConnect(() => {
     tcpConnected.value = true
+    startStats('tcp')
     appendLog('TCP 已连接')
   }))
 
   disposers.push(tcpSession.onClose(() => {
     tcpConnected.value = false
+    stopStats('tcp')
     appendLog('TCP 已断开')
   }))
 
@@ -224,7 +426,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  closeByMode('rs232')
+  stopAutoSend()
+  stopStats()
+  closeByMode('serial')
   closeByMode('tcp')
 })
 </script>
@@ -245,24 +449,50 @@ onUnmounted(() => {
             <el-form-item label="协议">
               <el-segmented v-model="mode" :options="modeOptions" aria-label="连接方式" />
             </el-form-item>
-            <el-form-item v-if="isRs232" label="串口" class="endpoint-field">
-              <el-select v-model="portPath" placeholder="选择串口">
-                <el-option v-for="option in comList" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
-            </el-form-item>
-            <el-form-item v-else label="TCP 地址" class="endpoint-field">
-              <el-input v-model="host" placeholder="192.168.1.100" @keyup.enter="connect" />
-            </el-form-item>
-            <el-form-item v-if="isRs232" label="波特率">
-              <el-input-number v-model="baudRate" :min="300" :step="300" controls-position="right" />
-            </el-form-item>
-            <el-form-item v-else label="端口">
-              <el-input-number v-model="tcpPort" :min="1" :max="65535" controls-position="right" />
-            </el-form-item>
+            <template v-if="isSerial">
+              <el-form-item label="串口" class="endpoint-field">
+                <el-select v-model="portPath" placeholder="选择串口">
+                  <el-option v-for="option in comList" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="波特率" class="field-rate">
+                <el-select v-model="baudRate" filterable allow-create default-first-option>
+                  <el-option v-for="rate in baudOptions" :key="rate" :label="String(rate)" :value="rate" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="数据位" class="field-sm">
+                <el-select v-model="dataBits">
+                  <el-option v-for="option in dataBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="校验位" class="field-md">
+                <el-select v-model="parity">
+                  <el-option v-for="option in parityOptions" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="停止位" class="field-sm">
+                <el-select v-model="stopBits">
+                  <el-option v-for="option in stopBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="流控" class="field-md">
+                <el-select v-model="flowControl">
+                  <el-option v-for="option in flowControlOptions" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+              </el-form-item>
+            </template>
+            <template v-else>
+              <el-form-item label="TCP 地址" class="endpoint-field">
+                <el-input v-model="host" placeholder="192.168.1.100" @keyup.enter="connect" />
+              </el-form-item>
+              <el-form-item label="端口">
+                <el-input-number v-model="tcpPort" :min="1" :max="65535" controls-position="right" />
+              </el-form-item>
+            </template>
             <div class="action-buttons connection-actions">
               <el-button type="primary" :icon="Connection" :disabled="isConnected" @click="connect">连接</el-button>
               <el-button :disabled="!isConnected" @click="disconnect">断开</el-button>
-              <el-tooltip v-if="isRs232" content="刷新串口">
+              <el-tooltip v-if="isSerial" content="刷新串口">
                 <el-button :icon="Refresh" aria-label="刷新串口" @click="refreshPorts" />
               </el-tooltip>
             </div>
@@ -273,18 +503,55 @@ onUnmounted(() => {
       <section class="workspace-section">
         <div class="panel-title-row">
           <div class="panel-title">发送与接收</div>
-          <el-tooltip content="清空日志">
-            <el-button text :icon="Delete" aria-label="清空日志" @click="clearLog" />
-          </el-tooltip>
+          <div class="log-toolbar">
+            <el-select v-model="displayFormat" class="display-format-select" aria-label="显示格式">
+              <el-option v-for="option in displayFormatOptions" :key="option.value" :label="option.label" :value="option.value" />
+            </el-select>
+            <el-checkbox v-model="autoScroll">自动滚动</el-checkbox>
+            <el-tooltip content="清空日志">
+              <el-button text :icon="Delete" aria-label="清空日志" @click="clearLog" />
+            </el-tooltip>
+          </div>
         </div>
         <el-divider />
         <div class="panel-stack">
-          <div class="send-row">
-            <el-input v-model="sendHex" placeholder="发送 HEX" aria-label="发送 HEX" @keyup.enter="sendData" />
-            <el-button type="primary" :icon="Position" @click="sendData">发送</el-button>
+          <div class="send-box">
+            <el-input
+              v-model="sendInput"
+              type="textarea"
+              :rows="2"
+              :placeholder="sendPlaceholder"
+              aria-label="发送内容"
+            />
+            <div class="send-options">
+              <el-checkbox v-model="hexSend">HEX 发送</el-checkbox>
+              <div class="inline-field">
+                <span class="inline-label">行结束符</span>
+                <el-select v-model="lineEnding" :disabled="hexSend" class="line-ending-select">
+                  <el-option v-for="option in lineEndingOptions" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+              </div>
+              <el-checkbox v-model="autoSend">自动发送</el-checkbox>
+              <el-input-number
+                v-model="sendInterval"
+                :min="100"
+                :max="60000"
+                :step="100"
+                :disabled="!autoSend"
+                controls-position="right"
+                class="interval-input"
+              />
+              <span class="inline-label">ms</span>
+              <div class="action-buttons send-actions">
+                <el-button type="primary" :icon="Position" @click="sendData">发送</el-button>
+                <el-button @click="clearSendInput">清空</el-button>
+                <el-button :icon="Clock" @click="historyVisible = true">发送历史</el-button>
+              </div>
+            </div>
           </div>
 
           <el-input
+            ref="logRef"
             v-model="log"
             readonly
             type="textarea"
@@ -293,9 +560,38 @@ onUnmounted(() => {
             aria-label="收发日志"
             placeholder="收发日志"
           />
+
+          <div class="stats-row">
+            <span class="stat-item">已发送：<strong>{{ bytesSent }}</strong> 字节</span>
+            <span class="stat-item">已接收：<strong>{{ bytesReceived }}</strong> 字节</span>
+            <span class="stat-item">连接时间：<strong>{{ durationText }}</strong></span>
+            <span class="stat-item">数据速率：<strong>{{ dataRate }}</strong> B/s</span>
+          </div>
         </div>
       </section>
     </div>
+
+    <el-dialog v-model="historyVisible" title="发送历史" width="520px">
+      <div v-if="sendHistory.length === 0" class="history-empty">暂无发送历史</div>
+      <div v-else class="history-list">
+        <button
+          v-for="(item, index) in sendHistory"
+          :key="`${item.hex}-${index}-${item.value}`"
+          type="button"
+          class="history-item"
+          @click="useHistory(item)"
+        >
+          <el-tag size="small" :type="item.hex ? 'warning' : 'info'" effect="plain">
+            {{ item.hex ? 'HEX' : '文本' }}
+          </el-tag>
+          <span class="history-value">{{ item.value }}</span>
+        </button>
+      </div>
+      <template #footer>
+        <el-button :disabled="sendHistory.length === 0" @click="clearHistory">清空历史</el-button>
+        <el-button @click="historyVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -314,27 +610,136 @@ onUnmounted(() => {
 }
 
 .endpoint-field {
-  width: 280px;
+  width: 260px;
   max-width: 100%;
+}
+
+.field-rate {
+  width: 130px;
+}
+
+.field-sm {
+  width: 88px;
+}
+
+.field-md {
+  width: 112px;
 }
 
 .connection-actions {
   min-height: 32px;
 }
 
-.send-row {
+.log-toolbar {
   display: flex;
-  gap: 8px;
-  max-width: 840px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
-.send-row > .el-input {
+.display-format-select {
+  width: 140px;
+}
+
+.send-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.send-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-label {
+  color: var(--app-text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.line-ending-select {
+  width: 130px;
+}
+
+.interval-input {
+  width: 120px;
+}
+
+.send-actions {
+  margin-left: auto;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+
+.stat-item strong {
+  color: var(--app-text-primary, inherit);
+  font-weight: 600;
+}
+
+.history-empty {
+  color: var(--app-text-secondary);
+  font-size: 13px;
+  text-align: center;
+  padding: 24px 0;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-item:hover {
+  border-color: var(--el-color-primary);
+}
+
+.history-value {
   min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 13px;
 }
 
 @media (max-width: 600px) {
   .endpoint-field {
     width: 100%;
+  }
+
+  .send-actions {
+    margin-left: 0;
   }
 }
 </style>

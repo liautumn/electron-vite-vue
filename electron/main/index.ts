@@ -125,6 +125,9 @@ async function createWindow() {
         },
     })
 
+    // 移除菜单栏，避免按 Alt 键重新显示（Windows / Linux）
+    window.removeMenu()
+
     // 打包后的应用禁止 Ctrl+R / Cmd+R 刷新
     if (app.isPackaged) {
         window.webContents.on('before-input-event', (event, input) => {

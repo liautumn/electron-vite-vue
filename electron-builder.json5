@@ -52,6 +52,7 @@
   },
   "linux": {
     "icon": "public/icons/png",
+    "compression": "maximum",
     "target": [
       "AppImage",
       "deb",
@@ -60,9 +61,9 @@
     "artifactName": "${productName}-Linux-${version}-${arch}.${ext}"
   },
   "deb": {
-    "compression": "gz"
+    "compression": "xz"
   },
   "rpm": {
-    "compression": "gzip"
+    "compression": "xz"
   }
 }

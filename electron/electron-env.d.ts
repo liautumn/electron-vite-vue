@@ -18,5 +18,7 @@ declare namespace NodeJS {
     APP_ROOT: string
     /** /dist/ or /public/ */
     VITE_PUBLIC: string
+    /** 打包后设为 '1' 可强制开启控制台日志 */
+    ELECTRON_LOG_CONSOLE?: string
   }
 }

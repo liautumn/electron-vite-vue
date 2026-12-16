@@ -15,10 +15,8 @@ const router = createRouter({
     },
 })
 
-const baseTitle = 'electron-vite-vue' // 标题前缀
-
 router.beforeEach((to) => {
-    document.title = to.meta?.title ? `${to.meta.title} | ${baseTitle}` : baseTitle // 设置标题
+    document.title = typeof to.meta?.title === 'string' ? to.meta.title : '' // 设置标题
 
     const userStore = useUserStore() // 读取登录/权限
     const requiresAuth = to.meta?.requiresAuth // 是否需要登录

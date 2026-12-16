@@ -2,7 +2,7 @@ import {RouterView, type RouteRecordRaw} from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import MqttDemoView from '../views/MqttDemoView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
-import Rs232TcpView from '../views/Rs232TcpView.vue'
+import SerialTcpView from '../views/SerialTcpView.vue'
 import SqliteDemoView from '../views/SqliteDemoView.vue'
 
 export const routes: RouteRecordRaw[] = [
@@ -30,16 +30,16 @@ export const routes: RouteRecordRaw[] = [
             {
                 path: '',
                 name: 'demos-redirect',
-                redirect: '/demos/rs232-tcp-demo',
+                redirect: '/demos/serial-tcp-demo',
             },
             {
-                path: 'rs232-tcp-demo',
-                name: 'rs232-tcp-demo',
-                component: Rs232TcpView,
-                alias: '/rs232-tcp-demo',
+                path: 'serial-tcp-demo',
+                name: 'serial-tcp-demo',
+                component: SerialTcpView,
+                alias: '/serial-tcp-demo',
                 meta: {
                     title: '串口/TCP 通信',
-                    permission: 'app:demos:rs232-tcp',
+                    permission: 'app:demos:serial-tcp',
                 },
             },
             {

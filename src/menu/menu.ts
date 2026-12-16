@@ -13,7 +13,7 @@ export const menuItems: MenuItem[] = [
     routeName: 'demos',
     label: '示例合集',
     children: [
-      {routeName: 'rs232-tcp-demo', label: '串口/TCP 通信'},
+      {routeName: 'serial-tcp-demo', label: '串口/TCP 通信'},
       {routeName: 'mqtt-demo', label: 'MQTT Demo'},
       {routeName: 'sqlite-demo', label: 'SQLite Demo'},
     ],

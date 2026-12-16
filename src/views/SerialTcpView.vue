@@ -22,7 +22,7 @@ type ErrorEvent = SessionEvent & {
   message: string
 }
 
-defineOptions({name: 'rs232-tcp-demo'})
+defineOptions({name: 'serial-tcp-demo'})
 
 type Mode = 'serial' | 'tcp'
 type DisplayFormat = 'text' | 'hex' | 'both'

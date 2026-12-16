@@ -112,8 +112,6 @@ async function createWindow() {
         show: false,
         // 默认全屏
         fullscreen: false,
-        // 隐藏原生菜单栏
-        autoHideMenuBar: true,
         // 应用图标
         icon: path.join(VITE_PUBLIC, windowIcon),
         // Web 相关配置

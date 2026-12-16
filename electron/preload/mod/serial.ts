@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { SerialPort } from 'serialport'
 
 export type SerialSessionId = number
+
+export type SerialPortInfo = Awaited<ReturnType<typeof SerialPort.list>>[number]
 
 export type SerialDataBits = 7 | 8
 export type SerialParity = 'none' | 'even' | 'odd'
@@ -108,7 +111,7 @@ const getSessionById = (sessionId: SerialSessionId) => {
 }
 
 export const serialApi = {
-  list: (): Promise<any[]> => ipcRenderer.invoke('serial:list'),
+  list: (): Promise<SerialPortInfo[]> => ipcRenderer.invoke('serial:list'),
 
   open: (options: SerialOpenRequest): Promise<boolean> => {
     const normalizedSessionId = normalizeSessionId(options?.sessionId)

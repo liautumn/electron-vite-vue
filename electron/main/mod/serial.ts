@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { SerialPort } from 'serialport'
 import { BrowserWindow, ipcMain } from 'electron'
 import {createLogger} from '../utils/logger'
@@ -134,7 +135,20 @@ export function registerSerial(mainWindow: BrowserWindow) {
 
   /* 获取串口列表 */
   ipcMain.handle('serial:list', async () => {
-    return await SerialPort.list()
+    const list = await SerialPort.list()
+    if (process.platform !== 'linux') return list
+
+    // Linux 会列出无硬件的 /dev/ttyS* 占位节点，按 sysfs 端口类型过滤掉
+    return list.filter(port => {
+      const name = port.path.split('/').pop() ?? ''
+      if (!/^ttyS\d+$/.test(name)) return true
+
+      try {
+        return readFileSync(`/sys/class/tty/${name}/type`, 'utf8').trim() !== '0'
+      } catch {
+        return true
+      }
+    })
   })
 
   /* 打开串口 */

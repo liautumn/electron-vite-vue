@@ -4,6 +4,7 @@ import {ref, computed} from 'vue'
 const DEFAULT_PERMISSIONS = [
     // 默认授予基础页面的权限，可根据业务登录后覆盖
     'app:home:view',
+    'app:board:test',
     'app:demos:view',
     'app:demos:serialport',
     'app:demos:serialport:refresh',

@@ -19,7 +19,8 @@
     "build": "vite build && electron-builder",
     "build:test": "vite build --mode test && electron-builder",
     "rebuild:native": "electron-builder install-app-deps",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "node --test scripts/"
   },
   "devDependencies": {
     "@element-plus/icons-vue": "^2.3.2",

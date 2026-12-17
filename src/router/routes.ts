@@ -1,4 +1,5 @@
 import {RouterView, type RouteRecordRaw} from 'vue-router'
+import BoardTestView from '../views/BoardTestView.vue'
 import HomeView from '../views/HomeView.vue'
 import MqttDemoView from '../views/MqttDemoView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
@@ -40,6 +41,16 @@ export const routes: RouteRecordRaw[] = [
                 meta: {
                     title: '串口/TCP 通信',
                     permission: 'app:demos:serial-tcp',
+                },
+            },
+            {
+                path: 'board-test',
+                name: 'board-test',
+                component: BoardTestView,
+                alias: '/board-test',
+                meta: {
+                    title: '电控板 Demo',
+                    permission: 'app:board:test',
                 },
             },
             {

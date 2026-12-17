@@ -17,6 +17,8 @@
   ],
   "mac": {
     "icon": "public/icons/mac/icon.icns",
+    "identity": "-",
+    "hardenedRuntime": false,
     "target": [
       "dmg"
     ],

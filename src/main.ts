@@ -13,6 +13,7 @@ import permissionDirective from './directives/permission'
 import log from './utils/logger'
 import 'element-plus/dist/index.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
+import '@thegw/liquidglass-vue/style.css'
 import './styles/theme.css'
 
 const app = createApp(App)

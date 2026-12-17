@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
-import type { InputInstance } from 'element-plus'
 import { Clock, Connection, Delete, Position, Refresh } from '@element-plus/icons-vue'
 import type { SerialDataBits, SerialParity, SerialStopBits } from '../../electron/preload/mod/serial'
+import {
+  GlassBadge,
+  GlassButton,
+  GlassCard,
+  GlassCheckbox,
+  GlassDialog,
+  GlassInput,
+  GlassSelect,
+  GlassTabs,
+} from '@thegw/liquidglass-vue'
+import { badgeWidth } from '../utils/badge'
 
-type SelectOption<T = string | number | boolean> = {
+type SelectOption = {
   label: string
-  value: T
+  value: string
   disabled?: boolean
 }
 
@@ -36,30 +46,31 @@ const modeOptions = [
   {label: 'TCP', value: 'tcp'}
 ]
 
-const baudOptions = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
-const dataBitsOptions: SelectOption<SerialDataBits>[] = [
-  {label: '7', value: 7},
-  {label: '8', value: 8}
+const baudOptions: SelectOption[] = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
+  .map((rate) => ({label: String(rate), value: String(rate)}))
+const dataBitsOptions: SelectOption[] = [
+  {label: '7', value: '7'},
+  {label: '8', value: '8'}
 ]
-const parityOptions: SelectOption<SerialParity>[] = [
+const parityOptions: SelectOption[] = [
   {label: '无', value: 'none'},
   {label: '偶校验', value: 'even'},
   {label: '奇校验', value: 'odd'}
 ]
-const stopBitsOptions: SelectOption<SerialStopBits>[] = [
-  {label: '1', value: 1},
-  {label: '2', value: 2}
+const stopBitsOptions: SelectOption[] = [
+  {label: '1', value: '1'},
+  {label: '2', value: '2'}
 ]
-const flowControlOptions: SelectOption<'none' | 'hardware'>[] = [
+const flowControlOptions: SelectOption[] = [
   {label: '无', value: 'none'},
   {label: '硬件', value: 'hardware'}
 ]
-const displayFormatOptions: SelectOption<DisplayFormat>[] = [
+const displayFormatOptions: SelectOption[] = [
   {label: '文本', value: 'text'},
   {label: '十六进制', value: 'hex'},
   {label: '文本+十六进制', value: 'both'}
 ]
-const lineEndingOptions: SelectOption<LineEnding>[] = [
+const lineEndingOptions: SelectOption[] = [
   {label: '无', value: 'none'},
   {label: 'CR (\\r)', value: 'cr'},
   {label: 'LF (\\n)', value: 'lf'},
@@ -68,29 +79,29 @@ const lineEndingOptions: SelectOption<LineEnding>[] = [
 
 const mode = ref<Mode>('serial')
 const log = ref('')
-const logRef = ref<InputInstance>()
+const logRef = ref<HTMLElement | null>(null)
 
 const serialConnected = ref(false)
 const tcpConnected = ref(false)
 
 const portPath = ref('')
-const baudRate = ref<number>(9600)
+const baudRate = ref('9600')
 const dataBits = ref<SerialDataBits>(8)
 const parity = ref<SerialParity>('none')
 const stopBits = ref<SerialStopBits>(1)
 const flowControl = ref<'none' | 'hardware'>('none')
-const comList = ref<SelectOption<string>[]>([
+const comList = ref<SelectOption[]>([
   {value: '', label: '请选择串口'}
 ])
 
 const host = ref('')
-const tcpPort = ref(8160)
+const tcpPort = ref('8160')
 
 const sendInput = ref('')
 const hexSend = ref(true)
 const lineEnding = ref<LineEnding>('none')
 const autoSend = ref(false)
-const sendInterval = ref(1000)
+const sendInterval = ref('1000')
 const displayFormat = ref<DisplayFormat>('hex')
 const autoScroll = ref(true)
 const historyVisible = ref(false)
@@ -157,8 +168,8 @@ const appendLog = (message: string) => {
 watch(log, async () => {
   if (!autoScroll.value) return
   await nextTick()
-  const textarea = logRef.value?.textarea
-  if (textarea) textarea.scrollTop = textarea.scrollHeight
+  const box = logRef.value
+  if (box) box.scrollTop = box.scrollHeight
 })
 
 // 连接统计。
@@ -226,14 +237,15 @@ const connectSerial = () => {
 
 const connectTcp = () => {
   const targetHost = host.value.trim()
-  if (!targetHost || !tcpPort.value) {
+  const targetPort = Number(tcpPort.value)
+  if (!targetHost || !Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535) {
     appendLog('请填写 TCP 地址与端口')
     return
   }
   window.tcp.connect({
     sessionId: SESSION_ID,
     host: targetHost,
-    port: tcpPort.value
+    port: targetPort
   })
 }
 
@@ -338,7 +350,7 @@ const stopAutoSend = () => {
 
 const startAutoSend = () => {
   stopAutoSend()
-  const interval = Math.max(100, Number(sendInterval.value) || 1000)
+  const interval = Math.min(60000, Math.max(100, Number(sendInterval.value) || 1000))
   autoSendTimer = setInterval(() => {
     if (isConnected.value && sendInput.value.trim()) {
       void sendData()
@@ -436,84 +448,132 @@ onUnmounted(() => {
 <template>
   <div class="workspace-page">
     <div class="page-stack">
-      <section class="workspace-section">
+      <GlassCard class="workspace-section">
         <div class="panel-title-row">
           <div class="panel-title">连接方式</div>
-          <el-tag :type="isConnected ? 'success' : 'info'" effect="plain">
-            {{ isConnected ? '已连接' : '未连接' }}
-          </el-tag>
+          <GlassBadge
+            class="status-badge"
+            :class="isConnected ? 'status-badge--success' : 'status-badge--info'"
+            :text="isConnected ? '已连接' : '未连接'"
+            :style="{ width: badgeWidth(isConnected ? '已连接' : '未连接') }"
+            :speed="0"
+          />
         </div>
-        <el-divider />
-        <div class="panel-stack">
-          <el-form label-position="top" class="connection-form">
-            <el-form-item label="协议">
-              <el-segmented v-model="mode" :options="modeOptions" aria-label="连接方式" />
-            </el-form-item>
-            <template v-if="isSerial">
-              <el-form-item label="串口" class="endpoint-field">
-                <el-select v-model="portPath" placeholder="选择串口">
-                  <el-option v-for="option in comList" :key="option.value" :label="option.label" :value="option.value" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="波特率" class="field-rate">
-                <el-select v-model="baudRate" filterable allow-create default-first-option>
-                  <el-option v-for="rate in baudOptions" :key="rate" :label="String(rate)" :value="rate" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="数据位" class="field-sm">
-                <el-select v-model="dataBits">
-                  <el-option v-for="option in dataBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="校验位" class="field-md">
-                <el-select v-model="parity">
-                  <el-option v-for="option in parityOptions" :key="option.value" :label="option.label" :value="option.value" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="停止位" class="field-sm">
-                <el-select v-model="stopBits">
-                  <el-option v-for="option in stopBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="流控" class="field-md">
-                <el-select v-model="flowControl">
-                  <el-option v-for="option in flowControlOptions" :key="option.value" :label="option.label" :value="option.value" />
-                </el-select>
-              </el-form-item>
-            </template>
-            <template v-else>
-              <el-form-item label="TCP 地址" class="endpoint-field">
-                <el-input v-model="host" placeholder="192.168.1.100" @keyup.enter="connect" />
-              </el-form-item>
-              <el-form-item label="端口">
-                <el-input-number v-model="tcpPort" :min="1" :max="65535" controls-position="right" />
-              </el-form-item>
-            </template>
-            <div class="action-buttons connection-actions">
-              <el-button type="primary" :icon="Connection" :disabled="isConnected" @click="connect">连接</el-button>
-              <el-button :disabled="!isConnected" @click="disconnect">断开</el-button>
-              <el-tooltip v-if="isSerial" content="刷新串口">
-                <el-button :icon="Refresh" aria-label="刷新串口" @click="refreshPorts" />
-              </el-tooltip>
+        <div class="panel-divider" />
+        <form class="connection-form" @submit.prevent="connect">
+          <div class="field field-mode">
+            <span class="field-label">协议</span>
+            <GlassTabs
+              :model-value="mode"
+              :options="modeOptions"
+              label="连接方式"
+              size="lg"
+              @update:model-value="mode = $event === 'tcp' ? 'tcp' : 'serial'"
+            />
+          </div>
+          <template v-if="isSerial">
+            <div class="field endpoint-field">
+              <span class="field-label">串口</span>
+              <GlassSelect
+                compact
+                label="串口"
+                placeholder="选择串口"
+                :options="comList"
+                :model-value="portPath"
+                @update:model-value="portPath = $event ?? ''"
+              />
             </div>
-          </el-form>
-        </div>
-      </section>
+            <div class="field field-rate">
+              <span class="field-label">波特率</span>
+              <GlassSelect
+                compact
+                label="波特率"
+                :options="baudOptions"
+                :model-value="baudRate"
+                @update:model-value="baudRate = $event ?? '9600'"
+              />
+            </div>
+            <div class="field field-sm">
+              <span class="field-label">数据位</span>
+              <GlassSelect
+                compact
+                label="数据位"
+                :options="dataBitsOptions"
+                :model-value="String(dataBits)"
+                @update:model-value="dataBits = Number($event) as SerialDataBits"
+              />
+            </div>
+            <div class="field field-md">
+              <span class="field-label">校验位</span>
+              <GlassSelect
+                compact
+                label="校验位"
+                :options="parityOptions"
+                :model-value="parity"
+                @update:model-value="parity = ($event ?? 'none') as SerialParity"
+              />
+            </div>
+            <div class="field field-sm">
+              <span class="field-label">停止位</span>
+              <GlassSelect
+                compact
+                label="停止位"
+                :options="stopBitsOptions"
+                :model-value="String(stopBits)"
+                @update:model-value="stopBits = Number($event) as SerialStopBits"
+              />
+            </div>
+            <div class="field field-md">
+              <span class="field-label">流控</span>
+              <GlassSelect
+                compact
+                label="流控"
+                :options="flowControlOptions"
+                :model-value="flowControl"
+                @update:model-value="flowControl = ($event ?? 'none') as 'none' | 'hardware'"
+              />
+            </div>
+          </template>
+          <template v-else>
+            <div class="endpoint-field">
+              <GlassInput v-model="host" label="TCP 地址" placeholder="192.168.1.100" class="w-full" />
+            </div>
+            <div class="field-port">
+              <GlassInput v-model="tcpPort" label="端口" placeholder="8160" :clearable="false" class="w-full" />
+            </div>
+          </template>
+          <div class="action-buttons connection-actions">
+            <GlassButton type="submit" material="tinted" class="btn-primary" icon-position="start" :disabled="isConnected">
+              <template #icon><Connection aria-hidden="true" /></template>连接
+            </GlassButton>
+            <GlassButton :disabled="!isConnected" @click="disconnect">断开</GlassButton>
+            <GlassButton v-if="isSerial" class="icon-button" aria-label="刷新串口" title="刷新串口" @click="refreshPorts">
+              <template #icon><Refresh aria-hidden="true" /></template>
+            </GlassButton>
+          </div>
+        </form>
+      </GlassCard>
 
-      <section class="workspace-section">
+      <GlassCard class="workspace-section">
         <div class="panel-title-row">
           <div class="panel-title">发送与接收</div>
           <div class="log-toolbar">
-            <el-select v-model="displayFormat" class="display-format-select" aria-label="显示格式">
-              <el-option v-for="option in displayFormatOptions" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
-            <el-checkbox v-model="autoScroll">自动滚动</el-checkbox>
-            <el-tooltip content="清空日志">
-              <el-button text :icon="Delete" aria-label="清空日志" @click="clearLog" />
-            </el-tooltip>
+            <div class="display-format-select">
+              <GlassSelect
+                compact
+                label="显示格式"
+                :options="displayFormatOptions"
+                :model-value="displayFormat"
+                @update:model-value="displayFormat = ($event ?? 'hex') as DisplayFormat"
+              />
+            </div>
+            <GlassCheckbox v-model="autoScroll" label="自动滚动" />
+            <GlassButton class="icon-button" aria-label="清空日志" title="清空日志" @click="clearLog">
+              <template #icon><Delete aria-hidden="true" /></template>
+            </GlassButton>
           </div>
         </div>
-        <el-divider />
+        <div class="panel-divider" />
         <div class="panel-stack">
           <div class="send-box">
             <el-input
@@ -522,44 +582,45 @@ onUnmounted(() => {
               :rows="2"
               :placeholder="sendPlaceholder"
               aria-label="发送内容"
+              class="send-input"
             />
             <div class="send-options">
-              <el-checkbox v-model="hexSend">HEX 发送</el-checkbox>
+              <GlassCheckbox v-model="hexSend" label="HEX 发送" />
               <div class="inline-field">
                 <span class="inline-label">行结束符</span>
-                <el-select v-model="lineEnding" :disabled="hexSend" class="line-ending-select">
-                  <el-option v-for="option in lineEndingOptions" :key="option.value" :label="option.label" :value="option.value" />
-                </el-select>
+                <div class="line-ending-select">
+                  <GlassSelect
+                    compact
+                    label="行结束符"
+                    :disabled="hexSend"
+                    :options="lineEndingOptions"
+                    :model-value="lineEnding"
+                    @update:model-value="lineEnding = ($event ?? 'none') as LineEnding"
+                  />
+                </div>
               </div>
-              <el-checkbox v-model="autoSend">自动发送</el-checkbox>
-              <el-input-number
-                v-model="sendInterval"
-                :min="100"
-                :max="60000"
-                :step="100"
-                :disabled="!autoSend"
-                controls-position="right"
-                class="interval-input"
-              />
-              <span class="inline-label">ms</span>
+              <GlassCheckbox v-model="autoSend" label="自动发送" />
+              <label class="inline-field">
+                <span class="inline-label">间隔 (ms)</span>
+                <div class="interval-input">
+                  <GlassInput v-model="sendInterval" :clearable="false" placeholder="1000" class="w-full" />
+                </div>
+              </label>
               <div class="action-buttons send-actions">
-                <el-button type="primary" :icon="Position" @click="sendData">发送</el-button>
-                <el-button @click="clearSendInput">清空</el-button>
-                <el-button :icon="Clock" @click="historyVisible = true">发送历史</el-button>
+                <GlassButton material="tinted" class="btn-primary" icon-position="start" @click="sendData">
+                  <template #icon><Position aria-hidden="true" /></template>发送
+                </GlassButton>
+                <GlassButton @click="clearSendInput">清空</GlassButton>
+                <GlassButton icon-position="start" @click="historyVisible = true">
+                  <template #icon><Clock aria-hidden="true" /></template>发送历史
+                </GlassButton>
               </div>
             </div>
           </div>
 
-          <el-input
-            ref="logRef"
-            v-model="log"
-            readonly
-            type="textarea"
-            class="log-textarea"
-            :rows="14"
-            aria-label="收发日志"
-            placeholder="收发日志"
-          />
+          <div ref="logRef" class="log-output" role="log" aria-label="收发日志" tabindex="0">
+            <pre class="output-content">{{ log || '收发日志' }}</pre>
+          </div>
 
           <div class="stats-row">
             <span class="stat-item">已发送：<strong>{{ bytesSent }}</strong> 字节</span>
@@ -568,10 +629,10 @@ onUnmounted(() => {
             <span class="stat-item">数据速率：<strong>{{ dataRate }}</strong> B/s</span>
           </div>
         </div>
-      </section>
+      </GlassCard>
     </div>
 
-    <el-dialog v-model="historyVisible" title="发送历史" width="520px">
+    <GlassDialog v-model="historyVisible" title="发送历史">
       <div v-if="sendHistory.length === 0" class="history-empty">暂无发送历史</div>
       <div v-else class="history-list">
         <button
@@ -581,17 +642,23 @@ onUnmounted(() => {
           class="history-item"
           @click="useHistory(item)"
         >
-          <el-tag size="small" :type="item.hex ? 'warning' : 'info'" effect="plain">
-            {{ item.hex ? 'HEX' : '文本' }}
-          </el-tag>
+          <GlassBadge
+            class="status-badge"
+            :class="item.hex ? 'status-badge--warning' : 'status-badge--info'"
+            :text="item.hex ? 'HEX' : '文本'"
+            :style="{ width: badgeWidth(item.hex ? 'HEX' : '文本') }"
+            :speed="0"
+          />
           <span class="history-value">{{ item.value }}</span>
         </button>
       </div>
-      <template #footer>
-        <el-button :disabled="sendHistory.length === 0" @click="clearHistory">清空历史</el-button>
-        <el-button @click="historyVisible = false">关闭</el-button>
+      <template #actions>
+        <div class="dialog-actions">
+          <GlassButton size="lg" :disabled="sendHistory.length === 0" @click="clearHistory">清空历史</GlassButton>
+          <GlassButton size="lg" material="tinted" class="btn-primary" @click="historyVisible = false">关闭</GlassButton>
+        </div>
       </template>
-    </el-dialog>
+    </GlassDialog>
   </div>
 </template>
 
@@ -605,15 +672,7 @@ onUnmounted(() => {
 }
 
 .page-stack > .workspace-section:last-child {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.page-stack > .workspace-section:last-child > .panel-stack {
-  flex: 1;
-  min-height: 0;
 }
 
 .connection-form {
@@ -621,6 +680,17 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.field-mode :deep(> div) {
+  min-height: 48px;
+  align-items: center;
 }
 
 .endpoint-field {
@@ -633,15 +703,23 @@ onUnmounted(() => {
 }
 
 .field-sm {
-  width: 88px;
+  width: 96px;
 }
 
 .field-md {
-  width: 112px;
+  width: 120px;
+}
+
+.field-port {
+  width: 120px;
+}
+
+.field .field-label {
+  margin-bottom: 8px;
 }
 
 .connection-actions {
-  min-height: 32px;
+  min-height: 48px;
 }
 
 .log-toolbar {
@@ -685,11 +763,30 @@ onUnmounted(() => {
 }
 
 .interval-input {
-  width: 120px;
+  width: 110px;
 }
 
 .send-actions {
   margin-left: auto;
+}
+
+.log-output {
+  flex: 1;
+  min-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--app-inset-border);
+  border-radius: 16px;
+  background: var(--app-inset-bg);
+  padding: 12px;
+}
+
+.output-content {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  line-height: 1.5;
 }
 
 .stats-row {
@@ -702,7 +799,7 @@ onUnmounted(() => {
 }
 
 .stat-item strong {
-  color: var(--app-text-primary, inherit);
+  color: var(--app-text-primary);
   font-weight: 600;
 }
 
@@ -727,8 +824,8 @@ onUnmounted(() => {
   gap: 10px;
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
+  border: 1px solid var(--app-inset-border);
+  border-radius: 12px;
   background: transparent;
   color: inherit;
   font: inherit;

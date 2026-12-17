@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import {onMounted, onUnmounted, ref, watch} from 'vue'
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import { storeToRefs } from 'pinia'
 import {useRoute, useRouter} from 'vue-router'
 import {Expand, Monitor, Moon, Sunny} from '@element-plus/icons-vue'
+import { GlassButton, GlassCard, GlassSelect, GlassTabs, GlassToaster } from '@thegw/liquidglass-vue'
 import { useThemeStore, type ThemePreference } from './stores/theme'
 import { useLocaleStore } from './stores/locale'
 import type { AppLocale } from './i18n'
@@ -24,6 +25,20 @@ const themeOptions: { label: string; value: ThemePreference }[] = [
   { label: '暗黑', value: 'dark' }
 ]
 
+const localeValue = computed<string | null>({
+  get: () => locale.value,
+  set: (value) => {
+    if (value === 'zh' || value === 'en') locale.value = value
+  },
+})
+
+const themeValue = computed<string | null>({
+  get: () => preference.value,
+  set: (value) => {
+    if (value === 'system' || value === 'light' || value === 'dark') preference.value = value
+  },
+})
+
 watch(
   resolvedTheme,
   (theme) => {
@@ -43,114 +58,125 @@ onMounted(() => compactQuery.addEventListener('change', updateCompact))
 onUnmounted(() => compactQuery.removeEventListener('change', updateCompact))
 watch(() => route.fullPath, () => { navigationOpen.value = false })
 
+const logoUrl = './logo.png'
 const handleMenuSelect = (routeName: string) => {
   void router.push({name: routeName})
 }
+
+const isMenuActive = (routeName: string) => String(route.name ?? '') === routeName
 </script>
 
 <template>
-  <el-container class="app-layout" @keydown.esc="navigationOpen = false">
+  <div class="app-layout" @keydown.esc="navigationOpen = false">
     <button v-if="isCompact && navigationOpen" class="sidebar-backdrop" aria-label="关闭导航" @click="navigationOpen = false" />
-    <el-aside v-show="!isCompact || navigationOpen" id="app-navigation" class="app-sidebar" width="208px">
+    <GlassCard v-show="!isCompact || navigationOpen" id="app-navigation" class="app-sidebar">
       <div class="app-brand">
-        <el-image src="./logo.png" style="width: 40px; height: 40px"/>
+        <img class="brand-logo" :src="logoUrl" alt="" width="40" height="40" />
         <div>
           <strong>Electron Vite</strong>
           <span>Device Console</span>
         </div>
       </div>
-      <el-scrollbar class="sidebar-scrollbar">
-        <el-menu
-          :default-active="String(route.name ?? '')"
-          :default-openeds="['demos']"
-          class="app-menu"
-          @select="handleMenuSelect"
-        >
-          <template v-for="item in menuItems" :key="item.routeName">
-            <el-menu-item v-if="!item.children?.length" :index="item.routeName">
-              {{ item.label }}
-            </el-menu-item>
-            <el-sub-menu v-else :index="item.routeName">
-              <template #title>{{ item.label }}</template>
-              <el-menu-item
-                v-for="child in item.children"
-                :key="child.routeName"
-                :index="child.routeName"
-              >
-                {{ child.label }}
-              </el-menu-item>
-            </el-sub-menu>
+      <nav class="app-nav" aria-label="主导航">
+        <template v-for="item in menuItems" :key="item.routeName">
+          <template v-if="item.children?.length">
+            <GlassButton
+              v-for="child in item.children"
+              :key="child.routeName"
+              class="nav-button"
+              :class="{ 'nav-button--active': isMenuActive(child.routeName) }"
+              :material="isMenuActive(child.routeName) ? 'tinted' : 'clear'"
+              @click="handleMenuSelect(child.routeName)"
+            >
+              {{ child.label }}
+            </GlassButton>
           </template>
-        </el-menu>
-      </el-scrollbar>
-    </el-aside>
+          <GlassButton
+            v-else
+            class="nav-button"
+            :class="{ 'nav-button--active': isMenuActive(item.routeName) }"
+            :material="isMenuActive(item.routeName) ? 'tinted' : 'clear'"
+            @click="handleMenuSelect(item.routeName)"
+          >
+            {{ item.label }}
+          </GlassButton>
+        </template>
+      </nav>
+    </GlassCard>
 
-    <el-container class="app-workspace">
-      <el-header class="app-header">
+    <div class="app-workspace">
+      <GlassCard class="app-header">
         <div class="app-toolbar">
           <div class="page-heading-group">
-            <el-button v-if="isCompact" text :icon="Expand" aria-label="切换导航" aria-controls="app-navigation" :aria-expanded="navigationOpen" @click="navigationOpen = !navigationOpen" />
+            <GlassButton v-if="isCompact" class="icon-button" aria-label="切换导航" aria-controls="app-navigation" :aria-expanded="navigationOpen" @click="navigationOpen = !navigationOpen">
+              <template #icon><Expand aria-hidden="true" /></template>
+            </GlassButton>
             <div class="page-context">
-              <span class="page-context__label">{{ route.matched.length > 1 ? route.matched[0]?.meta.title : 'Device Console' }}</span>
               <strong>{{ route.meta.title ?? '工作台' }}</strong>
             </div>
           </div>
-        <div class="toolbar-actions">
-          <el-select v-model="locale" class="locale-select" aria-label="语言">
-            <el-option v-for="item in localeOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-          <el-segmented v-model="preference" :options="themeOptions" class="theme-toggle">
-            <template #default="{item}">
-              <div class="theme-option" :title="item.label" :aria-label="item.label">
-                <el-icon>
-                  <Monitor v-if="item.value === 'system'" />
-                  <Sunny v-else-if="item.value === 'light'" />
-                  <Moon v-else />
-                </el-icon>
-                <span>{{ item.label }}</span>
-              </div>
-            </template>
-          </el-segmented>
+          <div class="toolbar-actions">
+            <div class="locale-select">
+              <GlassSelect v-model="localeValue" compact label="语言" :options="localeOptions" />
+            </div>
+            <GlassTabs v-model="themeValue" class="theme-toggle" :options="themeOptions" label="主题" size="sm">
+              <template #icon="{ option }">
+                <Monitor v-if="option.value === 'system'" aria-hidden="true" />
+                <Sunny v-else-if="option.value === 'light'" aria-hidden="true" />
+                <Moon v-else aria-hidden="true" />
+              </template>
+            </GlassTabs>
+          </div>
         </div>
-      </div>
-      </el-header>
+      </GlassCard>
 
-      <el-main class="app-page-container">
+      <main class="app-page-container">
         <div class="app-content">
           <router-view />
         </div>
-      </el-main>
+      </main>
 
-      <el-footer class="app-footer">
+      <GlassCard class="app-footer">
         <div class="app-footer__inner">electron-vite-vue demo ©2026 Created by autumn</div>
-      </el-footer>
-    </el-container>
-  </el-container>
+      </GlassCard>
+    </div>
+    <GlassToaster side="bottom" title="通知" :labels="{ less: '收起', clear: '清空' }" />
+  </div>
 </template>
 
 <style scoped>
 .app-layout {
   height: 100vh;
   height: 100dvh;
-  background: var(--el-bg-color-page);
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  overflow: hidden;
 }
 
 .app-sidebar {
-  background: var(--el-bg-color);
-  border-right: 1px solid var(--el-border-color-light);
+  width: 208px;
+  flex: none;
+  min-height: 0;
+  border-radius: 24px;
   display: flex;
   flex-direction: column;
-  transition: width var(--el-transition-duration);
+  overflow: hidden;
 }
 
 .app-brand {
   align-items: center;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+  border-bottom: 1px solid var(--app-divider);
   display: flex;
   flex: none;
   gap: 12px;
   height: 65px;
   padding: 0 18px;
+}
+
+.brand-logo {
+  flex: none;
+  border-radius: 10px;
 }
 
 .app-brand strong,
@@ -165,26 +191,44 @@ const handleMenuSelect = (routeName: string) => {
 }
 
 .app-brand span {
-  color: var(--el-text-color-secondary);
+  color: var(--app-text-secondary);
   font-size: 12px;
   margin-top: 3px;
 }
 
-.sidebar-scrollbar {
+.app-nav {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 8px;
   min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.nav-button {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.nav-button--active {
+  background: #006be6;
+  color: #fff;
 }
 
 .app-workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
   min-width: 0;
 }
 
 .app-header {
-  height: auto;
-  background: color-mix(in srgb, var(--el-bg-color) 92%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--el-border-color-light);
-  color: var(--el-text-color-primary);
+  flex: none;
+  border-radius: 20px;
+  color: var(--app-text-primary);
   padding: 0 20px;
 }
 
@@ -192,22 +236,8 @@ const handleMenuSelect = (routeName: string) => {
   align-items: center;
   display: flex;
   gap: 16px;
-  min-height: 64px;
   justify-content: space-between;
-}
-
-.app-menu {
-  background: transparent;
-  border-right: 0;
-  padding: 10px 8px;
-}
-
-.app-menu :deep(.el-menu-item),
-.app-menu :deep(.el-sub-menu__title) {
-  height: auto;
-  line-height: 1.4;
-  min-height: 42px;
-  white-space: normal;
+  min-height: 64px;
 }
 
 .page-context {
@@ -228,45 +258,41 @@ const handleMenuSelect = (routeName: string) => {
   overflow-wrap: anywhere;
 }
 
-.app-menu :deep(.el-menu-item.is-active) {
-  background: var(--el-color-primary-light-9);
-  border-radius: 4px;
-}
-
-.page-context__label {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-
 .toolbar-actions {
-  display: flex;
   align-items: center;
+  display: flex;
   flex: none;
   gap: 12px;
 }
 
 .locale-select {
   flex: none;
-  width: 120px;
+  width: 116px;
+}
+
+.locale-select :deep([role='combobox']) {
+  justify-content: space-between;
+  padding-inline: 14px;
+  width: 100%;
 }
 
 .theme-toggle {
   flex: none;
 }
 
-.theme-option {
-  align-items: center;
-  display: flex;
-  gap: 6px;
+.icon-button {
+  padding-inline: 0;
+  width: 2.5rem;
 }
 
 .app-page-container {
-  background: var(--el-bg-color-page);
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 0;
   min-width: 0;
-  overflow: auto;
-  padding: 16px 20px;
+  overflow: hidden auto;
+  padding: 2px;
 }
 
 .app-content {
@@ -277,22 +303,15 @@ const handleMenuSelect = (routeName: string) => {
 }
 
 .app-footer {
-  background: var(--el-bg-color);
-  border-top: 1px solid var(--el-border-color-light);
-  color: var(--el-text-color-secondary);
-  height: auto;
+  border-radius: 16px;
+  color: var(--app-text-secondary);
+  flex: none;
 }
 
 .app-footer__inner {
   font-size: 12px;
   padding: 7px 12px;
   text-align: center;
-}
-
-@media (max-width: 1100px) {
-  .theme-option span {
-    display: none;
-  }
 }
 
 .sidebar-backdrop {
@@ -304,15 +323,20 @@ const handleMenuSelect = (routeName: string) => {
 }
 
 @media (max-width: 760px) {
+  .app-layout {
+    gap: 8px;
+    padding: 8px;
+  }
+
   .app-sidebar {
     position: fixed;
-    inset: 0 auto 0 0;
+    inset: 8px auto 8px 8px;
     z-index: 2000;
     width: 224px !important;
   }
 
   .app-header {
-    padding: 0 16px;
+    padding: 0 14px;
   }
 
   .app-toolbar {
@@ -327,7 +351,7 @@ const handleMenuSelect = (routeName: string) => {
   }
 
   .app-page-container {
-    padding: 14px 16px;
+    padding: 0;
   }
 
   .app-footer {

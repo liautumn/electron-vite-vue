@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref} from 'vue'
-import {ElMessage} from 'element-plus'
 import {Plus, Refresh} from '@element-plus/icons-vue'
+import { GlassButton, GlassCard, GlassDialog, GlassInput, toast } from '@thegw/liquidglass-vue'
 import {
   createDemoUser,
   deleteDemoUser,
@@ -32,13 +32,21 @@ const pagination = ref({
 
 const isEditMode = computed(() => Number.isInteger(form.id))
 
+const ageText = computed({
+  get: () => (Number.isFinite(form.age) ? String(form.age) : ''),
+  set: (value: string) => {
+    const trimmed = value.trim()
+    form.age = trimmed === '' ? Number.NaN : Number(trimmed)
+  },
+})
+
 const showError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
-  ElMessage.error(message)
+  toast.error(message)
 }
 
 const showSuccess = (message: string) => {
-  ElMessage.success(message)
+  toast.success(message)
 }
 
 const resetForm = () => {
@@ -185,22 +193,30 @@ onMounted(async () => {
 
 <template>
   <div class="workspace-page">
-    <el-card shadow="never" class="panel">
+    <GlassCard class="panel">
       <div class="panel-section">
         <div class="toolbar">
-          <div class="search-row">
-            <el-input
-              v-model="keyword"
-              clearable
-              placeholder="按姓名/邮箱搜索"
-              @keyup.enter="handleSearch"
-            />
-            <el-button type="primary" @click="handleSearch">搜索</el-button>
-            <el-button type="primary" plain @click="handleResetSearch">清空</el-button>
-          </div>
+          <form class="search-row" @submit.prevent="handleSearch">
+            <label class="search-field">
+              <span class="sr-only">按姓名/邮箱搜索</span>
+              <GlassInput
+                v-model="keyword"
+                clearable
+                clear-label="清空搜索"
+                placeholder="按姓名/邮箱搜索"
+                class="w-full"
+              />
+            </label>
+            <GlassButton type="submit" material="tinted" class="btn-primary">搜索</GlassButton>
+            <GlassButton @click="handleResetSearch">清空</GlassButton>
+          </form>
           <div class="actions">
-            <el-button :icon="Refresh" @click="loadUsers">刷新列表</el-button>
-            <el-button type="primary" :icon="Plus" @click="handleCreate">新增</el-button>
+            <GlassButton icon-position="start" @click="loadUsers">
+              <template #icon><Refresh aria-hidden="true" /></template>刷新列表
+            </GlassButton>
+            <GlassButton material="tinted" class="btn-primary" icon-position="start" @click="handleCreate">
+              <template #icon><Plus aria-hidden="true" /></template>新增
+            </GlassButton>
           </div>
         </div>
 
@@ -246,61 +262,45 @@ onMounted(async () => {
           @size-change="handlePageSizeChange"
         />
       </div>
-    </el-card>
+    </GlassCard>
 
-    <el-dialog
-      v-model="editorVisible"
-      append-to-body
-      destroy-on-close
-      align-center
-      :title="isEditMode ? '编辑用户' : '新增用户'"
-      width="min(480px, calc(100vw - 32px))"
-      :close-on-click-modal="false"
-      :close-on-press-escape="!saving"
-      :show-close="!saving"
-    >
-      <el-form
+    <GlassDialog v-model="editorVisible" :title="isEditMode ? '编辑用户' : '新增用户'">
+      <form
         id="sqlite-user-form"
-        label-position="top"
-        :disabled="saving"
         class="editor-form"
         @submit.prevent="handleSubmit"
       >
-        <el-form-item label="姓名">
-          <el-input v-model="form.name" placeholder="请输入姓名" />
-        </el-form-item>
-        <el-form-item label="年龄">
-          <el-input-number v-model="form.age" :min="0" placeholder="请输入年龄" controls-position="right" />
-        </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input v-model="form.email" placeholder="请输入邮箱" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :disabled="saving" @click="editorVisible = false">取消</el-button>
-        <el-button type="primary" native-type="submit" form="sqlite-user-form" :loading="saving">
-          {{ isEditMode ? '保存' : '新增' }}
-        </el-button>
+        <GlassInput v-model="form.name" label="姓名" placeholder="请输入姓名" :read-only="saving" class="w-full" />
+        <GlassInput v-model="ageText" label="年龄" placeholder="请输入年龄" :read-only="saving" :clearable="false" class="w-full" />
+        <GlassInput v-model="form.email" label="邮箱" placeholder="请输入邮箱" :read-only="saving" class="w-full" />
+      </form>
+      <template #actions>
+        <div class="dialog-actions">
+          <GlassButton size="lg" :disabled="saving" @click="editorVisible = false">取消</GlassButton>
+          <GlassButton
+            size="lg"
+            type="submit"
+            form="sqlite-user-form"
+            material="tinted"
+            class="btn-primary"
+            :disabled="saving"
+          >
+            {{ saving ? '保存中…' : isEditMode ? '保存' : '新增' }}
+          </GlassButton>
+        </div>
       </template>
-    </el-dialog>
+    </GlassDialog>
   </div>
 </template>
 
 <style scoped>
 .panel {
-  background: var(--app-surface);
-  border-color: var(--app-border);
-  border-radius: var(--el-border-radius-base);
+  border-radius: 20px;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
-}
-
-.panel :deep(.el-card__body) {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  padding: 20px;
 }
 
 .panel-section {
@@ -311,19 +311,21 @@ onMounted(async () => {
 }
 
 .toolbar {
-  align-items: center;
+  align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   justify-content: space-between;
 }
 
-.editor-form .el-input-number {
-  width: 100%;
+.editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .search-row {
-  align-items: center;
+  align-items: flex-end;
   display: grid;
   flex: 1;
   gap: 10px;
@@ -331,14 +333,15 @@ onMounted(async () => {
   max-width: 560px;
 }
 
+.search-field {
+  display: block;
+  min-width: 0;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.actions > .el-button + .el-button {
-  margin-left: 0;
 }
 
 .table {
@@ -356,12 +359,16 @@ onMounted(async () => {
 }
 
 @media (max-width: 640px) {
+  .panel {
+    padding: 16px;
+  }
+
   .search-row {
     display: flex;
     flex-wrap: wrap;
   }
 
-  .search-row > .el-input {
+  .search-field {
     flex: 1 1 200px;
   }
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {useRouter} from 'vue-router'
+import { GlassButton } from '@thegw/liquidglass-vue'
 
 defineOptions({ name: 'not-found' })
 
@@ -15,7 +16,7 @@ const goHome = () => {
     <div class="code">404</div>
     <p class="message">页面不存在或者已被移动</p>
     <div class="actions">
-      <el-button type="primary" @click="goHome">返回首页</el-button>
+      <GlassButton size="lg" material="tinted" class="btn-primary" @click="goHome">返回首页</GlassButton>
     </div>
   </div>
 </template>
@@ -46,9 +47,5 @@ const goHome = () => {
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
-}
-
-.link {
-  color: var(--el-color-primary);
 }
 </style>

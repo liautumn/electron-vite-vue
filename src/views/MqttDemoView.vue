@@ -2,12 +2,15 @@
 import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
 import type { IpcRendererEvent } from 'electron'
 import type {MqttMessageEvent, MqttQoS, MqttSubscriptionGrant} from '../../electron/preload/mod/mqtt'
-
-type SelectOption<T = string | number | boolean> = {
-    label: string
-    value: T
-    disabled?: boolean
-}
+import {
+    GlassBadge,
+    GlassButton,
+    GlassCard,
+    GlassCheckbox,
+    GlassInput,
+    GlassSelect,
+} from '@thegw/liquidglass-vue'
+import { badgeWidth } from '../utils/badge'
 
 defineOptions({name: 'mqtt-demo'})
 
@@ -23,10 +26,10 @@ type ChatMessage = {
     retain: boolean
 }
 
-const qosOptions: SelectOption<MqttQoS>[] = [
-    {label: 'QoS 0', value: 0},
-    {label: 'QoS 1', value: 1},
-    {label: 'QoS 2', value: 2},
+const qosOptions = [
+    {label: 'QoS 0', value: '0'},
+    {label: 'QoS 1', value: '1'},
+    {label: 'QoS 2', value: '2'},
 ]
 
 const createClientId = () => `electron_vite_vue_${Math.random().toString(16).slice(2, 10)}`
@@ -36,7 +39,7 @@ const brokerUrl = ref('mqtt://127.0.0.1:1883')
 const username = ref('')
 const password = ref('')
 const cleanSession = ref(true)
-const reconnectPeriod = ref(1000)
+const reconnectPeriod = ref('1000')
 
 const subscribeTopic = ref('test_topic')
 const subscribeQos = ref<MqttQoS>(0)
@@ -100,6 +103,7 @@ const connect = async () => {
         return
     }
 
+    const reconnect = Number(reconnectPeriod.value)
     connectionState.value = 'connecting'
     appendLog(`开始连接 Broker: ${url}`)
 
@@ -110,7 +114,7 @@ const connect = async () => {
             username: username.value.trim() || undefined,
             password: password.value || undefined,
             clean: cleanSession.value,
-            reconnectPeriod: reconnectPeriod.value,
+            reconnectPeriod: Number.isFinite(reconnect) ? Math.max(0, reconnect) : 0,
         })
     } catch (error) {
         connectionState.value = 'disconnected'
@@ -249,73 +253,82 @@ onUnmounted(() => {
 <template>
   <div class="workspace-page">
     <div class="panel-grid">
-      <section class="workspace-section">
+      <GlassCard class="workspace-section">
         <div class="panel-card__header">
           <div class="panel-title">Broker 配置</div>
         </div>
-        <el-divider />
-        <el-form label-position="top" class="panel-stack">
-          <el-form-item label="Broker URL"><el-input v-model="brokerUrl" placeholder="mqtt://127.0.0.1:1883" /></el-form-item>
+        <div class="panel-divider" />
+        <form class="panel-stack" @submit.prevent="connect">
+          <GlassInput v-model="brokerUrl" label="Broker URL" placeholder="mqtt://127.0.0.1:1883" class="w-full" />
 
           <div class="field-grid field-grid--wide">
-            <el-form-item label="Client ID"><el-input v-model="clientId" placeholder="客户端 ID" /></el-form-item>
-            <el-form-item label="重连间隔 (ms)"><el-input-number v-model="reconnectPeriod" :min="0" :step="500" controls-position="right" /></el-form-item>
+            <GlassInput v-model="clientId" label="Client ID" placeholder="客户端 ID" class="w-full" />
+            <GlassInput v-model="reconnectPeriod" label="重连间隔 (ms)" placeholder="1000" class="w-full" />
           </div>
 
           <div class="field-grid">
-            <el-form-item label="用户名"><el-input v-model="username" placeholder="可选" /></el-form-item>
-            <el-form-item label="密码"><el-input v-model="password" type="password" show-password placeholder="可选" /></el-form-item>
+            <GlassInput v-model="username" label="用户名" placeholder="可选" class="w-full" />
+            <GlassInput v-model="password" type="password" label="密码" placeholder="可选" class="w-full" />
           </div>
 
           <div class="actions-row">
             <div class="status-row">
-              <el-checkbox v-model="cleanSession">Clean Session</el-checkbox>
-              <el-tag :type="statusColor" effect="dark">{{ statusLabel }}</el-tag>
+              <GlassCheckbox v-model="cleanSession" label="Clean Session" />
+              <GlassBadge
+                class="status-badge"
+                :class="`status-badge--${statusColor}`"
+                :text="statusLabel"
+                :style="{ width: badgeWidth(statusLabel) }"
+                :speed="0"
+              />
             </div>
             <div class="action-buttons">
-              <el-button type="primary" @click="connect">连接</el-button>
-              <el-button type="danger" @click="disconnect">断开</el-button>
+              <GlassButton type="submit" material="tinted" class="btn-primary">连接</GlassButton>
+              <GlassButton material="tinted" class="btn-danger" @click="disconnect">断开</GlassButton>
             </div>
           </div>
-        </el-form>
-      </section>
+        </form>
+      </GlassCard>
 
-      <section class="workspace-section">
+      <GlassCard class="workspace-section">
         <div class="panel-card__header panel-title-row">
           <div class="panel-title">运行日志</div>
-          <el-button type="primary" link @click="clearLog">清空日志</el-button>
+          <GlassButton size="sm" @click="clearLog">清空日志</GlassButton>
         </div>
-        <el-divider />
+        <div class="panel-divider" />
         <div class="panel-fill">
           <div class="output-box output-box--fill">
             <pre class="output-content">{{ log || '连接、订阅、发布、接收日志' }}</pre>
           </div>
         </div>
-      </section>
+      </GlassCard>
 
-      <section class="workspace-section">
+      <GlassCard class="workspace-section">
         <div class="panel-card__header">
           <div class="panel-title">订阅</div>
         </div>
-        <el-divider />
-        <el-form label-position="top" class="panel-stack panel-stack--fill">
-          <el-form-item label="Topic"><el-input v-model="subscribeTopic" placeholder="订阅 Topic" /></el-form-item>
-          <el-form-item label="QoS">
-            <el-select v-model="subscribeQos" class="qos-select">
-              <el-option v-for="option in qosOptions" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
-          </el-form-item>
+        <div class="panel-divider" />
+        <div class="panel-stack panel-stack--fill">
+          <GlassInput v-model="subscribeTopic" label="Topic" placeholder="订阅 Topic" class="w-full" />
+          <div class="qos-select">
+            <GlassSelect
+              label="QoS"
+              :options="qosOptions"
+              :model-value="String(subscribeQos)"
+              @update:model-value="subscribeQos = Number($event ?? 0) as MqttQoS"
+            />
+          </div>
 
           <div class="action-buttons">
-            <el-button type="primary" :disabled="!isConnected" @click="subscribe">订阅</el-button>
-            <el-button type="primary" plain :disabled="!isConnected" @click="unsubscribe">取消订阅</el-button>
+            <GlassButton material="tinted" class="btn-primary" :disabled="!isConnected" @click="subscribe">订阅</GlassButton>
+            <GlassButton :disabled="!isConnected" @click="unsubscribe">取消订阅</GlassButton>
           </div>
 
           <div class="panel-fill">
             <div class="output-header">
               <span class="output-title">消息记录</span>
               <div class="action-buttons">
-                <el-button type="primary" link @click="clearMessages">清空消息</el-button>
+                <GlassButton size="sm" @click="clearMessages">清空消息</GlassButton>
               </div>
             </div>
             <div ref="chatBox" class="output-box output-box--fill output-box--records chat-box">
@@ -339,35 +352,42 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-        </el-form>
-      </section>
+        </div>
+      </GlassCard>
 
-      <section class="workspace-section">
+      <GlassCard class="workspace-section">
         <div class="panel-card__header">
           <div class="panel-title">发布</div>
         </div>
-        <el-divider />
-        <el-form label-position="top" class="panel-stack panel-stack--fill">
-          <el-form-item label="Topic"><el-input v-model="publishTopic" placeholder="发布 Topic" /></el-form-item>
-          <el-form-item label="Payload"><el-input
-            v-model="publishPayload"
-            type="textarea"
-            :autosize="{minRows: 3, maxRows: 8}"
-            class="payload-input"
-            placeholder="消息内容"
-          /></el-form-item>
-          <el-form-item label="QoS">
-            <el-select v-model="publishQos" class="qos-select">
-              <el-option v-for="option in qosOptions" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
-          </el-form-item>
+        <div class="panel-divider" />
+        <div class="panel-stack panel-stack--fill">
+          <GlassInput v-model="publishTopic" label="Topic" placeholder="发布 Topic" class="w-full" />
+          <div class="field">
+            <span class="field-label">Payload</span>
+            <el-input
+              v-model="publishPayload"
+              type="textarea"
+              :autosize="{minRows: 3, maxRows: 8}"
+              class="payload-input"
+              aria-label="Payload"
+              placeholder="消息内容"
+            />
+          </div>
+          <div class="qos-select">
+            <GlassSelect
+              label="QoS"
+              :options="qosOptions"
+              :model-value="String(publishQos)"
+              @update:model-value="publishQos = Number($event ?? 0) as MqttQoS"
+            />
+          </div>
 
           <div class="action-buttons">
-            <el-checkbox v-model="retain">Retain</el-checkbox>
-            <el-button type="primary" :disabled="!isConnected" @click="publish">发布</el-button>
+            <GlassCheckbox v-model="retain" label="Retain" />
+            <GlassButton material="tinted" class="btn-primary" :disabled="!isConnected" @click="publish">发布</GlassButton>
           </div>
-        </el-form>
-      </section>
+        </div>
+      </GlassCard>
     </div>
   </div>
 </template>
@@ -383,21 +403,11 @@ onUnmounted(() => {
 }
 
 .workspace-section {
-  display: flex;
-  flex-direction: column;
   min-height: 0;
 }
 
 .panel-card__header {
   min-height: 32px;
-}
-
-.panel-card :deep(.el-divider--horizontal) {
-  margin: 8px 0 16px;
-}
-
-.panel-stack :deep(.el-form-item) {
-  margin-bottom: 0;
 }
 
 .qos-select {
@@ -477,9 +487,9 @@ onUnmounted(() => {
 
 .output-box {
   overflow: auto;
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-  background: var(--el-fill-color-blank);
+  border: 1px solid var(--app-inset-border);
+  border-radius: 16px;
+  background: var(--app-inset-bg);
   padding: 12px;
   min-height: 260px;
 }
@@ -514,7 +524,7 @@ onUnmounted(() => {
 }
 
 .chat-empty {
-  color: var(--el-text-color-placeholder);
+  color: var(--app-text-secondary);
   font-size: 13px;
 }
 
@@ -528,16 +538,16 @@ onUnmounted(() => {
 
 .chat-bubble {
   max-width: 85%;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--app-inset-border);
   border-radius: 8px;
   padding: 6px 10px;
-  background: var(--el-fill-color-light);
+  background: var(--app-inset-bg);
   font-size: 13px;
 }
 
 .chat-row--send .chat-bubble {
-  border-color: var(--el-color-primary-light-5);
-  background: var(--el-color-primary-light-9);
+  border-color: #4d97ee;
+  background: var(--app-bubble-send-bg);
 }
 
 .chat-meta,
@@ -545,7 +555,7 @@ onUnmounted(() => {
   display: flex;
   gap: 8px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--app-text-secondary);
 }
 
 .chat-topic {
@@ -565,7 +575,6 @@ onUnmounted(() => {
   .panel-grid {
     grid-template-columns: 1fr;
   }
-
 }
 
 @media (max-width: 480px) {

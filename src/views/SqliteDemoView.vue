@@ -9,7 +9,7 @@ import {
   queryDemoUsersPage,
   updateDemoUser,
 } from '../api/sqlite-demo'
-import type {DemoUser} from '../entities/demo-user'
+import type {DemoUser} from '../models/demo-user'
 
 defineOptions({name: 'sqlite-demo'})
 

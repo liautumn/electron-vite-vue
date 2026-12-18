@@ -3,7 +3,7 @@ import {
   type DemoUserCreateInput,
   type DemoUserRow,
   type DemoUserUpdateInput,
-} from '../entities/demo-user'
+} from '../models/demo-user'
 
 export interface DemoUserPageQuery {
   page: number

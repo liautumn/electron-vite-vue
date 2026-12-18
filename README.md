@@ -109,7 +109,7 @@ ipcRenderer.removeAllListeners("xxx") → 移除全部监听
 ├── src
 │   ├── api                  渲染进程接口封装
 │   ├── directives           自定义指令（权限过滤）
-│   ├── entities             业务实体和类型
+│   ├── models               业务实体和类型
 │   ├── i18n                 国际化文案与配置
 │   ├── menu                 侧边菜单配置
 │   ├── router               路由配置和权限守卫

@@ -4,6 +4,7 @@ import MqttDemoView from '../views/MqttDemoView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 import SerialTcpView from '../views/SerialTcpView.vue'
 import SqliteDemoView from '../views/SqliteDemoView.vue'
+import WebSocketDemoView from '../views/WebSocketDemoView.vue'
 
 export const routes: RouteRecordRaw[] = [
     {
@@ -40,6 +41,16 @@ export const routes: RouteRecordRaw[] = [
                 meta: {
                     title: '串口/TCP 通信',
                     permission: 'app:demos:serial-tcp',
+                },
+            },
+            {
+                path: 'websocket-demo',
+                name: 'websocket-demo',
+                component: WebSocketDemoView,
+                alias: '/websocket-demo',
+                meta: {
+                    title: 'WebSocket Demo',
+                    permission: 'app:demos:websocket',
                 },
             },
             {

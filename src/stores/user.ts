@@ -9,6 +9,7 @@ const DEFAULT_PERMISSIONS = [
     'app:demos:serialport:refresh',
     'app:demos:command-example',
     'app:demos:serial-tcp',
+    'app:demos:websocket',
     'app:demos:mqtt',
     'app:demos:sqlite',
 ] as const

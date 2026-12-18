@@ -12,4 +12,5 @@ interface Window {
     tcp: typeof import('../electron/preload/mod/tcp').tcpApi
     mqtt: typeof import('../electron/preload/mod/mqtt').mqttApi
     sqlite: typeof import('../electron/preload/mod/sqlite').sqliteApi
+    ws: typeof import('../electron/preload/mod/ws').wsApi
 }

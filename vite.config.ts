@@ -1,17 +1,13 @@
 import fs from 'node:fs'
-import {defineConfig, loadEnv} from 'vite'
+import {defineConfig} from 'vite'
 import vue from '@vitejs/plugin-vue'
 import electron from 'vite-plugin-electron/simple'
 import pkg from './package.json'
 
-const electronExternals = [
-    ...Object.keys(pkg.dependencies ?? {}),
-    /^electron-log(\/.*)?$/,
-]
+const electronExternals = Object.keys(pkg.dependencies ?? {})
 
-export default defineConfig(({command, mode}) => {
-    const env = loadEnv(mode, process.cwd(), '')
-    fs.rmSync('dist-electron', {recursive: true, force: true})
+export default defineConfig(({command}) => {
+    fs.rmSync(new URL('./dist-electron', import.meta.url), {recursive: true, force: true})
 
     const isServe = command === 'serve'
     const isBuild = command === 'build'
@@ -22,9 +18,6 @@ export default defineConfig(({command, mode}) => {
             electron({
                 main: {
                     entry: 'electron/main/index.ts',
-                    onstart({startup}) {
-                        startup()
-                    },
                     vite: {
                         build: {
                             sourcemap: isServe,
@@ -52,10 +45,9 @@ export default defineConfig(({command, mode}) => {
                 }
             }),
         ],
-        /** 👇 关键：从 env 读取端口 */
         server: {
-            host: env.VITE_DEV_HOST || '0.0.0.0',
-            port: Number(env.VITE_DEV_PORT) || 80,
+            host: '0.0.0.0',
+            port: 5173,
         },
         clearScreen: false,
     }

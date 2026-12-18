@@ -17,6 +17,7 @@
 - 前端：`Vue 3`、`Vite`、`TypeScript`
 - 界面组件：`Element Plus`
 - 状态管理：`Pinia`、`pinia-plugin-persistedstate`
+- 路由、国际化、请求：`vue-router`、`vue-i18n`、`axios`
 - 本地数据库：`better-sqlite3`
 - 串口通信：`serialport`
 - 消息通信：`mqtt`
@@ -42,12 +43,6 @@ npm run dev
 
 `npm run rebuild:native` 会按当前 `Electron` 版本重新编译原生模块。项目使用了 `better-sqlite3` 和 `serialport`，建议在首次安装依赖、升级 `Electron`、切换平台或遇到原生模块加载错误后执行一次。
 
-如果开发服务默认端口 `80` 无法启动，可以通过环境变量改端口：
-
-```sh
-VITE_DEV_PORT=5173 npm run dev
-```
-
 ## 常用命令
 
 | 命令 | 说明 |
@@ -57,6 +52,18 @@ VITE_DEV_PORT=5173 npm run dev
 | `npm run rebuild:native` | 按 `Electron` 版本重建原生依赖 |
 | `npm run build` | 构建并打包正式安装包 |
 | `npm run build:test` | 使用测试模式构建并打包 |
+
+## 环境变量
+
+渲染进程的接口地址由 `VITE_API_BASE` 控制（见 `src/utils/request.ts`），按模式从对应文件读取：
+
+| 模式 | 文件 | 当前值 |
+| --- | --- | --- |
+| 开发（`npm run dev`） | `.env.development` | `http://localhost:8080/api` |
+| 正式（`npm run build`） | `.env.production` | `https://api.example.com/api` |
+| 测试（`npm run build:test`） | `.env.test` | `https://test.example.com/api` |
+
+开发服务固定监听 `0.0.0.0:5173`。
 
 ## Main 和 Renderer 通信流程
 
@@ -100,10 +107,15 @@ ipcRenderer.removeAllListeners("xxx") → 移除全部监听
 │       └── mod              API 实现及对应的参数、返回值和事件类型
 ├── src
 │   ├── api                  渲染进程接口封装
-│   ├── components           通用组件
-│   ├── router               路由和菜单配置
+│   ├── directives           自定义指令（权限过滤）
+│   ├── entities             业务实体和类型
+│   ├── i18n                 国际化文案与配置
+│   ├── menu                 侧边菜单配置
+│   ├── router               路由配置和权限守卫
 │   ├── stores               Pinia 状态
 │   ├── styles               全局样式
+│   ├── types                渲染进程内部通用类型
+│   ├── utils                渲染进程工具（请求封装、日志）
 │   └── views                页面
 ├── public                   静态资源和应用图标
 ├── electron-builder.json5   打包配置
@@ -116,10 +128,10 @@ ipcRenderer.removeAllListeners("xxx") → 移除全部监听
 应用分为三层：
 
 - 主进程：负责系统能力和原生能力，例如串口、`TCP`、`MQTT`、`SQLite` 和日志。
-- 预加载脚本：通过 `contextBridge` 暴露白名单接口，渲染进程不直接访问 `Node.js`。
+- 预加载脚本：通过 `contextBridge` 暴露受控 API（串口、TCP、MQTT、SQLite 等）和通用 `ipcRenderer` 封装，渲染进程不直接访问 `Node.js`。
 - 渲染进程：负责页面、状态管理、设备操作界面和协议交互。
 
-`src/vite-env.d.ts` 使用 `typeof import(...)` 从 preload 导出的 API 对象推导 `Window` 类型。参数、返回值和事件的数据类型与对应的 preload 模块放在一起，各进程通过 `import type` 复用；IPC 方法显式声明返回类型。
+`src/vite-env.d.ts` 使用 `typeof import(...)` 从 preload 导出的 API 对象推导 `Window` 类型。参数、返回值和事件的数据类型与对应的 preload 模块放在一起，各进程通过 `import type` 复用；各能力模块的 IPC 方法显式声明返回类型（通用 `ipcRenderer.invoke` 透传除外）。
 
 当前主窗口启用了 `contextIsolation`，并关闭了渲染进程的 `nodeIntegration`。如果继续产品化，建议保持这个方向，把系统能力继续收敛在主进程。
 
@@ -185,8 +197,8 @@ electron-builder 使用 `x64` 表示 Docker 中的 `amd64` 架构。
 当前配置支持：
 
 - macOS：`dmg`
-- Windows：`nsis`
-- Linux：`AppImage`
+- Windows：`nsis`、`portable`（x64）
+- Linux：`AppImage`、`deb`、`rpm`
 
 因为项目包含原生依赖，打包前建议先执行：
 
@@ -205,14 +217,6 @@ npm run rebuild:native
 ```
 
 如果仍然失败，可以删除 `node_modules` 后重新安装依赖，再执行重建命令。
-
-### 开发服务端口启动失败
-
-项目默认从环境变量读取开发服务端口，没有配置时使用 `80`。如果端口被占用或系统不允许普通用户监听 `80` 端口，可以改用高位端口：
-
-```sh
-VITE_DEV_PORT=5173 npm run dev
-```
 
 ### 串口列表为空
 

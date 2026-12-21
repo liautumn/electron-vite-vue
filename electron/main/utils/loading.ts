@@ -7,54 +7,44 @@ const log = createLogger('loading')
 
 let loading: BrowserWindow | null = null
 
-type ThemePreference = 'light' | 'dark' | 'system'
-type ResolvedTheme = 'light' | 'dark'
+type Theme = 'light' | 'dark'
 
 const themeFile = () => path.join(app.getPath('userData'), 'theme.json')
 
-const isThemePreference = (value: unknown): value is ThemePreference =>
-    value === 'light' || value === 'dark' || value === 'system'
-
-const resolveTheme = (preference: ThemePreference): ResolvedTheme =>
+// 主题偏好（light/dark/system）解析为实际深浅；未设置或 system 时跟随系统
+const resolveTheme = (preference?: string): Theme =>
     preference === 'light' || preference === 'dark'
         ? preference
         : nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
 
-// 读取应用内保存的主题偏好，未设置时按 system 处理
-const readThemePreference = (): ThemePreference => {
+const readStoredTheme = (): Theme => {
     try {
-        const stored = fs.readFileSync(themeFile(), 'utf8')
-        if (isThemePreference(stored)) return stored
+        return resolveTheme(fs.readFileSync(themeFile(), 'utf8').trim())
     } catch {
-        // 首次启动或文件损坏时按 system 处理
+        // 首次启动或文件损坏时跟随系统
+        return resolveTheme()
     }
-    return 'system'
 }
 
-const applyLoadingTheme = (theme: ResolvedTheme) => {
-    if (!loading || loading.isDestroyed()) return
-    loading.setBackgroundColor(theme === 'dark' ? '#000000' : '#ffffff')
-    void loading.webContents
-        .executeJavaScript(`window.setLoadingTheme?.('${theme}')`)
-        .catch(error => log.warn('Failed to apply loading theme', error))
-}
-
-// 渲染进程上报主题偏好：持久化给下次启动，并实时更新当前 loading 页
+// 渲染进程上报主题偏好：持久化给下次启动，并实时更新当前加载页
 ipcMain.on('app:theme', (_event, preference: unknown) => {
-    if (!isThemePreference(preference)) return
+    if (preference !== 'light' && preference !== 'dark' && preference !== 'system') return
     try {
         fs.writeFileSync(themeFile(), preference)
     } catch (error) {
         log.warn('Failed to save theme preference', error)
     }
-    applyLoadingTheme(resolveTheme(preference))
+    if (!loading || loading.isDestroyed()) return
+    void loading.webContents
+        .executeJavaScript(`window.setLoadingTheme?.('${resolveTheme(preference)}')`)
+        .catch(error => log.warn('Failed to apply loading theme', error))
 })
 
 // 创建全屏加载画面，主窗口就绪后由 closeLoadingWindow 关闭
 export const createLoadingWindow = (publicDir: string) => {
-    if (loading && !loading.isDestroyed()) return loading
+    if (loading && !loading.isDestroyed()) return
 
-    const theme = resolveTheme(readThemePreference())
+    const theme = readStoredTheme()
     const {workArea} = screen.getPrimaryDisplay()
 
     const loadingWindow = new BrowserWindow({
@@ -83,12 +73,7 @@ export const createLoadingWindow = (publicDir: string) => {
             log.warn('Failed to load loading page', error)
         })
 
-    loadingWindow.once('closed', () => {
-        if (loading === loadingWindow) loading = null
-    })
-
     loading = loadingWindow
-    return loadingWindow
 }
 
 export const closeLoadingWindow = () => {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
+import {Connection, Delete, Position} from '@element-plus/icons-vue'
 import type { IpcRendererEvent } from 'electron'
 import type {MqttMessageEvent, MqttQoS, MqttSubscriptionGrant} from '../../electron/preload/mod/mqtt'
 
@@ -248,269 +249,326 @@ onUnmounted(() => {
 
 <template>
   <div class="workspace-page">
-    <div class="panel-grid">
-      <section class="workspace-section">
-        <div class="panel-card__header">
-          <div class="panel-title">Broker 配置</div>
-        </div>
-        <el-divider />
-        <el-form label-position="top" class="panel-stack">
-          <el-form-item label="Broker URL"><el-input v-model="brokerUrl" placeholder="mqtt://127.0.0.1:1883" /></el-form-item>
-
-          <div class="field-grid field-grid--wide">
-            <el-form-item label="Client ID"><el-input v-model="clientId" placeholder="客户端 ID" /></el-form-item>
-            <el-form-item label="重连间隔 (ms)"><el-input-number v-model="reconnectPeriod" :min="0" :step="500" controls-position="right" /></el-form-item>
+    <div class="mqtt-layout">
+      <div class="mqtt-side">
+        <section class="workspace-section">
+          <div class="panel-title-row">
+            <div class="panel-title">Broker 配置</div>
+            <el-tag :type="statusColor" effect="plain">{{ statusLabel }}</el-tag>
           </div>
-
-          <div class="field-grid">
-            <el-form-item label="用户名"><el-input v-model="username" placeholder="可选" /></el-form-item>
-            <el-form-item label="密码"><el-input v-model="password" type="password" show-password placeholder="可选" /></el-form-item>
-          </div>
-
-          <div class="actions-row">
-            <div class="status-row">
+          <el-divider />
+          <el-form label-position="top" class="panel-stack">
+            <el-form-item label="Broker URL">
+              <el-input v-model="brokerUrl" placeholder="mqtt://127.0.0.1:1883" />
+            </el-form-item>
+            <div class="field-grid">
+              <el-form-item label="Client ID"><el-input v-model="clientId" placeholder="客户端 ID" /></el-form-item>
+              <el-form-item label="重连间隔 (ms)"><el-input-number v-model="reconnectPeriod" :min="0" :step="500" controls-position="right" /></el-form-item>
+            </div>
+            <div class="field-grid">
+              <el-form-item label="用户名"><el-input v-model="username" placeholder="可选" /></el-form-item>
+              <el-form-item label="密码"><el-input v-model="password" type="password" show-password placeholder="可选" /></el-form-item>
+            </div>
+            <div class="actions-row">
               <el-checkbox v-model="cleanSession">Clean Session</el-checkbox>
-              <el-tag :type="statusColor" effect="dark">{{ statusLabel }}</el-tag>
-            </div>
-            <div class="action-buttons">
-              <el-button type="primary" @click="connect">连接</el-button>
-              <el-button type="danger" @click="disconnect">断开</el-button>
-            </div>
-          </div>
-        </el-form>
-      </section>
-
-      <section class="workspace-section">
-        <div class="panel-card__header panel-title-row">
-          <div class="panel-title">运行日志</div>
-          <el-button type="primary" link @click="clearLog">清空日志</el-button>
-        </div>
-        <el-divider />
-        <div class="panel-fill">
-          <div class="output-box output-box--fill">
-            <pre class="output-content">{{ log || '连接、订阅、发布、接收日志' }}</pre>
-          </div>
-        </div>
-      </section>
-
-      <section class="workspace-section">
-        <div class="panel-card__header">
-          <div class="panel-title">订阅</div>
-        </div>
-        <el-divider />
-        <el-form label-position="top" class="panel-stack panel-stack--fill">
-          <el-form-item label="Topic"><el-input v-model="subscribeTopic" placeholder="订阅 Topic" /></el-form-item>
-          <el-form-item label="QoS">
-            <el-select v-model="subscribeQos" class="qos-select">
-              <el-option v-for="option in qosOptions" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
-          </el-form-item>
-
-          <div class="action-buttons">
-            <el-button type="primary" :disabled="!isConnected" @click="subscribe">订阅</el-button>
-            <el-button type="primary" plain :disabled="!isConnected" @click="unsubscribe">取消订阅</el-button>
-          </div>
-
-          <div class="panel-fill">
-            <div class="output-header">
-              <span class="output-title">消息记录</span>
               <div class="action-buttons">
-                <el-button type="primary" link @click="clearMessages">清空消息</el-button>
+                <el-button type="primary" :icon="Connection" :disabled="isConnected" @click="connect">连接</el-button>
+                <el-button :disabled="!isConnected" @click="disconnect">断开</el-button>
               </div>
             </div>
-            <div ref="chatBox" class="output-box output-box--fill output-box--records chat-box">
-              <div v-if="!chatMessages.length" class="chat-empty">暂无消息</div>
-              <div
-                v-for="item in chatMessages"
-                :key="item.id"
-                class="chat-row"
-                :class="item.direction === 'send' ? 'chat-row--send' : 'chat-row--receive'"
-              >
-                <div class="chat-bubble">
-                  <div class="chat-meta">
-                    <span>{{ item.direction === 'send' ? '发送' : '接收' }}</span>
-                    <span>{{ formatTime(item.timestamp) }}</span>
-                  </div>
-                  <div class="chat-topic">
-                    {{ item.topic }} · QoS {{ item.qos }}<template v-if="item.retain"> · Retain</template>
-                  </div>
-                  <pre class="chat-payload">{{ item.payload || '(empty)' }}</pre>
+          </el-form>
+        </section>
+
+        <section class="workspace-section send-section">
+          <div class="panel-title-row">
+            <div class="panel-title">发布</div>
+          </div>
+          <el-divider />
+          <el-form label-position="top" class="send-panel">
+            <el-form-item label="Topic"><el-input v-model="publishTopic" placeholder="发布 Topic" /></el-form-item>
+            <el-form-item label="Payload" class="payload-field">
+              <el-input
+                v-model="publishPayload"
+                type="textarea"
+                class="payload-input"
+                placeholder="消息内容"
+              />
+            </el-form-item>
+            <div class="send-row send-row--split">
+              <div class="send-options">
+                <el-select v-model="publishQos" class="qos-select">
+                  <el-option v-for="option in qosOptions" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+                <el-checkbox v-model="retain">Retain</el-checkbox>
+              </div>
+              <el-button type="primary" :icon="Position" :disabled="!isConnected" @click="publish">发布</el-button>
+            </div>
+          </el-form>
+        </section>
+      </div>
+
+      <div class="mqtt-main">
+        <section class="workspace-section chat-section">
+          <div class="panel-title-row">
+            <div class="panel-title">消息记录</div>
+            <div class="chat-toolbar">
+              <el-button text :icon="Delete" @click="clearMessages">清空消息</el-button>
+            </div>
+          </div>
+          <el-divider />
+          <div ref="chatBox" class="chat-box" aria-label="消息记录">
+            <div v-if="!chatMessages.length" class="chat-empty">暂无消息</div>
+            <div
+              v-for="item in chatMessages"
+              :key="item.id"
+              class="chat-row"
+              :class="item.direction === 'send' ? 'chat-row--send' : 'chat-row--receive'"
+            >
+              <div class="chat-bubble">
+                <div class="chat-meta">
+                  <span>{{ item.direction === 'send' ? '发送' : '接收' }}</span>
+                  <span>{{ formatTime(item.timestamp) }}</span>
                 </div>
+                <div class="chat-topic">
+                  {{ item.topic }} · QoS {{ item.qos }}<template v-if="item.retain"> · Retain</template>
+                </div>
+                <pre class="chat-payload">{{ item.payload || '(empty)' }}</pre>
               </div>
             </div>
           </div>
-        </el-form>
-      </section>
+        </section>
 
-      <section class="workspace-section">
-        <div class="panel-card__header">
-          <div class="panel-title">发布</div>
+        <div class="bottom-row">
+          <section class="workspace-section subscribe-section">
+            <div class="panel-title-row">
+              <div class="panel-title">订阅</div>
+            </div>
+            <el-divider />
+            <el-form label-position="top" class="subscribe-form">
+              <div class="subscribe-fields">
+                <el-form-item label="Topic" class="subscribe-topic"><el-input v-model="subscribeTopic" placeholder="订阅 Topic" /></el-form-item>
+                <el-form-item label="QoS" class="subscribe-qos">
+                  <el-select v-model="subscribeQos">
+                    <el-option v-for="option in qosOptions" :key="option.value" :label="option.label" :value="option.value" />
+                  </el-select>
+                </el-form-item>
+              </div>
+              <div class="action-buttons">
+                <el-button type="primary" :disabled="!isConnected" @click="subscribe">订阅</el-button>
+                <el-button type="primary" plain :disabled="!isConnected" @click="unsubscribe">取消订阅</el-button>
+              </div>
+            </el-form>
+          </section>
+
+          <section class="workspace-section debug-section">
+            <div class="panel-title-row">
+              <div class="panel-title">运行日志</div>
+              <el-button text :icon="Delete" @click="clearLog">清空日志</el-button>
+            </div>
+            <el-divider />
+            <div class="debug-box">
+              <div v-if="!log" class="empty-tip">连接、订阅、发布、接收日志</div>
+              <pre v-else class="debug-content">{{ log }}</pre>
+            </div>
+          </section>
         </div>
-        <el-divider />
-        <el-form label-position="top" class="panel-stack panel-stack--fill">
-          <el-form-item label="Topic"><el-input v-model="publishTopic" placeholder="发布 Topic" /></el-form-item>
-          <el-form-item label="Payload"><el-input
-            v-model="publishPayload"
-            type="textarea"
-            :autosize="{minRows: 3, maxRows: 8}"
-            class="payload-input"
-            placeholder="消息内容"
-          /></el-form-item>
-          <el-form-item label="QoS">
-            <el-select v-model="publishQos" class="qos-select">
-              <el-option v-for="option in qosOptions" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
-          </el-form-item>
-
-          <div class="action-buttons">
-            <el-checkbox v-model="retain">Retain</el-checkbox>
-            <el-button type="primary" :disabled="!isConnected" @click="publish">发布</el-button>
-          </div>
-        </el-form>
-      </section>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.panel-grid {
+.mqtt-layout {
   display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  height: calc(100vh - 130px);
+  min-height: 540px;
+}
+
+.mqtt-side,
+.mqtt-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mqtt-side {
+  overflow-y: auto;
+}
+
+.mqtt-main {
   flex: 1;
-  gap: 16px;
-  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  min-height: 0;
+  overflow: hidden;
 }
 
-.workspace-section {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+.mqtt-side .workspace-section {
+  padding: 16px 20px;
 }
 
-.panel-card__header {
-  min-height: 32px;
-}
-
-.panel-card :deep(.el-divider--horizontal) {
-  margin: 8px 0 16px;
-}
-
-.panel-stack :deep(.el-form-item) {
-  margin-bottom: 0;
-}
-
-.qos-select {
-  max-width: 200px;
-}
-
-.panel-title,
-.panel-title-row {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-}
-
-.panel-title {
-  font-size: 16px;
-  font-weight: 600;
-  min-height: 0;
-}
-
-.panel-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
+.mqtt-side .workspace-section > .el-divider {
+  margin: 10px 0 14px;
 }
 
 .field-grid {
   display: grid;
-  gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.field-grid--wide {
-  grid-template-columns: minmax(0, 1fr) 144px;
+.field-grid :deep(.el-select),
+.field-grid :deep(.el-input-number) {
+  width: 100%;
 }
 
-.panel-stack--fill {
-  flex: 1;
+.bottom-row {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
   min-height: 0;
 }
 
-.panel-fill {
+.subscribe-section {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+.subscribe-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.subscribe-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.subscribe-topic {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.subscribe-qos {
+  flex: 0 0 96px;
+}
+
+.subscribe-qos :deep(.el-select) {
+  width: 100%;
 }
 
 .actions-row {
   display: flex;
-  align-items: end;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px 12px;
   justify-content: space-between;
 }
 
-.status-row,
 .action-buttons {
-  align-items: center;
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.output-header {
+.send-section {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.output-title {
-  font-weight: 600;
-}
-
-.output-box {
-  overflow: auto;
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-  background: var(--el-fill-color-blank);
-  padding: 12px;
-  min-height: 260px;
-}
-
-.output-box--fill {
   flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.output-box--records {
-  min-height: 220px;
+.send-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
 }
 
-.output-content {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  line-height: 1.5;
+.payload-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.payload-input :deep(textarea) {
+.payload-field :deep(.el-form-item__content) {
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.payload-input {
+  display: flex;
+  flex: 1;
   min-height: 140px;
+}
+
+.payload-input :deep(.el-textarea__inner) {
+  height: 100%;
+  min-height: 140px !important;
   resize: none;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  line-height: 1.6;
+}
+
+.send-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.send-row--split {
+  justify-content: space-between;
+}
+
+.send-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.qos-select {
+  width: 100px;
+}
+
+.chat-section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 
 .chat-box {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  background: var(--el-fill-color-blank);
 }
 
 .chat-empty {
@@ -528,9 +586,9 @@ onUnmounted(() => {
 
 .chat-bubble {
   max-width: 85%;
+  padding: 6px 10px;
   border: 1px solid var(--app-border);
   border-radius: 8px;
-  padding: 6px 10px;
   background: var(--el-fill-color-light);
   font-size: 13px;
 }
@@ -544,8 +602,8 @@ onUnmounted(() => {
 .chat-topic {
   display: flex;
   gap: 8px;
-  font-size: 12px;
   color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 
 .chat-topic {
@@ -561,16 +619,61 @@ onUnmounted(() => {
   line-height: 1.4;
 }
 
+.debug-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.debug-box {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  background: var(--el-fill-color-blank);
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.debug-content {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
+.empty-tip {
+  color: var(--el-text-color-placeholder);
+  font-size: 13px;
+}
+
 @media (max-width: 1100px) {
-  .panel-grid {
+  .mqtt-layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 0;
   }
 
+  .mqtt-side,
+  .mqtt-main {
+    overflow: visible;
+  }
+
+  .chat-box {
+    min-height: 280px;
+    max-height: 420px;
+  }
 }
 
 @media (max-width: 480px) {
   .field-grid,
-  .field-grid--wide {
+  .bottom-row {
     grid-template-columns: 1fr;
   }
 }

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Loading</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+      }
+      picture, img {
+        display: block;
+        width: min(46vw, 320px);
+        height: min(46vh, 320px);
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { background: #000000; }
+      }
+    </style>
+  </head>
+  <body>
+    <picture>
+      <source srcset="loading/loading-white.svg" media="(prefers-color-scheme: dark)" />
+      <img src="loading/loading-black.svg" alt="" />
+    </picture>
+  </body>
+</html>

@@ -48,6 +48,4 @@ useThemeStore(pinia)
 // 挂载路由
 app.use(router)
 
-app.mount('#app').$nextTick(() => {
-    postMessage({payload: 'removeLoading'}, '*')
-})
+app.mount('#app')

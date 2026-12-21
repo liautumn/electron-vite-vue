@@ -89,6 +89,15 @@ export const useThemeStore = defineStore(
             theme => applyTheme(theme),
             {immediate: true}
         )
+        // 同步主题偏好给主进程：启动画面据此适配深浅，并持久化给下次启动
+        watch(
+            preference,
+            pref => {
+                if (typeof window === 'undefined' || !window.ipcRenderer) return
+                window.ipcRenderer.send('app:theme', pref)
+            },
+            {immediate: true}
+        )
         // 启动系统主题监听
         watchSystemTheme()
         // 向外暴露 Store 的状态和方法

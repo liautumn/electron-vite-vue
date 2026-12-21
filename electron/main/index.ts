@@ -17,6 +17,7 @@ import {registerMqtt} from './mod/mqtt'
 import {registerSqlite} from './mod/sqlite'
 import {registerWs} from './mod/ws'
 import log, {getLogDirectory, getLogFilePath} from './utils/logger'
+import {closeLoadingWindow, createLoadingWindow} from './utils/loading'
 
 app.commandLine.appendSwitch('remote-debugging-port', '9229')
 
@@ -98,6 +99,8 @@ const indexHtml = path.join(RENDERER_DIST, 'index.html')
 async function createWindow() {
     log.info('Creating main window')
 
+    createLoadingWindow(VITE_PUBLIC)
+
     const windowIcon =
         process.platform === 'win32'
             ? 'icons/win/icon.ico'
@@ -144,6 +147,7 @@ async function createWindow() {
     window.maximize()
     window.once('ready-to-show', () => {
         if (!window.isDestroyed()) window.show()
+        closeLoadingWindow()
     })
 
     window.webContents.on(
@@ -156,8 +160,16 @@ async function createWindow() {
                 validatedURL,
             })
             if (!window.isDestroyed()) window.destroy()
+            closeLoadingWindow()
         }
     )
+
+    // 渲染进程崩溃时销毁主窗口并关闭 loading，避免 loading 残留置顶
+    window.webContents.on('render-process-gone', (_event, details) => {
+        log.error('Renderer process gone', details)
+        if (!window.isDestroyed()) window.destroy()
+        closeLoadingWindow()
+    })
 
     win = window
 
@@ -209,6 +221,7 @@ app.whenReady()
     })
     .catch(error => {
         log.error('Failed to create the main window', error)
+        closeLoadingWindow()
     })
 
 // 所有窗口关闭时触发

@@ -435,18 +435,18 @@ onUnmounted(() => {
 
 <template>
   <div class="workspace-page">
-    <div class="page-stack">
-      <section class="workspace-section">
-        <div class="panel-title-row">
-          <div class="panel-title">连接方式</div>
-          <el-tag :type="isConnected ? 'success' : 'info'" effect="plain">
-            {{ isConnected ? '已连接' : '未连接' }}
-          </el-tag>
-        </div>
-        <el-divider />
-        <div class="panel-stack">
+    <div class="io-layout">
+      <div class="io-side">
+        <section class="workspace-section">
+          <div class="panel-title-row">
+            <div class="panel-title">连接方式</div>
+            <el-tag :type="isConnected ? 'success' : 'info'" effect="plain">
+              {{ isConnected ? '已连接' : '未连接' }}
+            </el-tag>
+          </div>
+          <el-divider />
           <el-form label-position="top" class="connection-form">
-            <el-form-item label="协议">
+            <el-form-item label="协议" class="protocol-field">
               <el-segmented v-model="mode" :options="modeOptions" aria-label="连接方式" />
             </el-form-item>
             <template v-if="isSerial">
@@ -460,22 +460,22 @@ onUnmounted(() => {
                   <el-option v-for="rate in baudOptions" :key="rate" :label="String(rate)" :value="rate" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="数据位" class="field-sm">
+              <el-form-item label="数据位">
                 <el-select v-model="dataBits">
                   <el-option v-for="option in dataBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="校验位" class="field-md">
+              <el-form-item label="校验位">
                 <el-select v-model="parity">
                   <el-option v-for="option in parityOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="停止位" class="field-sm">
+              <el-form-item label="停止位">
                 <el-select v-model="stopBits">
                   <el-option v-for="option in stopBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="流控" class="field-md">
+              <el-form-item label="流控">
                 <el-select v-model="flowControl">
                   <el-option v-for="option in flowControlOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
@@ -485,7 +485,7 @@ onUnmounted(() => {
               <el-form-item label="TCP 地址" class="endpoint-field">
                 <el-input v-model="host" placeholder="192.168.1.100" @keyup.enter="connect" />
               </el-form-item>
-              <el-form-item label="端口">
+              <el-form-item label="端口" class="field-port">
                 <el-input-number v-model="tcpPort" :min="1" :max="65535" controls-position="right" />
               </el-form-item>
             </template>
@@ -497,29 +497,19 @@ onUnmounted(() => {
               </el-tooltip>
             </div>
           </el-form>
-        </div>
-      </section>
+        </section>
 
-      <section class="workspace-section">
-        <div class="panel-title-row">
-          <div class="panel-title">发送与接收</div>
-          <div class="log-toolbar">
-            <el-select v-model="displayFormat" class="display-format-select" aria-label="显示格式">
-              <el-option v-for="option in displayFormatOptions" :key="option.value" :label="option.label" :value="option.value" />
-            </el-select>
-            <el-checkbox v-model="autoScroll">自动滚动</el-checkbox>
-            <el-tooltip content="清空日志">
-              <el-button text :icon="Delete" aria-label="清空日志" @click="clearLog" />
-            </el-tooltip>
+        <section class="workspace-section">
+          <div class="panel-title-row">
+            <div class="panel-title">发送</div>
           </div>
-        </div>
-        <el-divider />
-        <div class="panel-stack">
+          <el-divider />
           <div class="send-box">
             <el-input
               v-model="sendInput"
               type="textarea"
-              :rows="2"
+              :rows="4"
+              class="send-input"
               :placeholder="sendPlaceholder"
               aria-label="发送内容"
             />
@@ -549,7 +539,24 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+        </section>
+      </div>
 
+      <section class="workspace-section receive-panel">
+        <div class="panel-title-row">
+          <div class="panel-title">接收</div>
+          <div class="log-toolbar">
+            <el-select v-model="displayFormat" class="display-format-select" aria-label="显示格式">
+              <el-option v-for="option in displayFormatOptions" :key="option.value" :label="option.label" :value="option.value" />
+            </el-select>
+            <el-checkbox v-model="autoScroll">自动滚动</el-checkbox>
+            <el-tooltip content="清空日志">
+              <el-button text :icon="Delete" aria-label="清空日志" @click="clearLog" />
+            </el-tooltip>
+          </div>
+        </div>
+        <el-divider />
+        <div class="panel-stack receive-stack">
           <el-input
             ref="logRef"
             v-model="log"
@@ -596,52 +603,61 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.page-stack {
-  display: flex;
+.io-layout {
+  display: grid;
   flex: 1;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
   gap: 16px;
   min-height: 0;
 }
 
-.page-stack > .workspace-section:last-child {
+.io-side {
   display: flex;
-  flex: 1;
   flex-direction: column;
+  gap: 16px;
+  min-width: 0;
   min-height: 0;
 }
 
-.page-stack > .workspace-section:last-child > .panel-stack {
-  flex: 1;
+.io-side > .workspace-section {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   min-height: 0;
+  overflow: auto;
 }
 
 .connection-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   gap: 12px;
 }
 
-.endpoint-field {
-  width: 260px;
-  max-width: 100%;
+.connection-form .protocol-field,
+.connection-form .endpoint-field,
+.connection-actions {
+  grid-column: 1 / -1;
 }
 
-.field-rate {
-  width: 130px;
-}
-
-.field-sm {
-  width: 88px;
-}
-
-.field-md {
-  width: 112px;
+.connection-form .field-rate,
+.connection-form .field-port {
+  grid-column: span 2;
 }
 
 .connection-actions {
   min-height: 32px;
+}
+
+.receive-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.receive-stack {
+  flex: 1;
+  min-height: 0;
 }
 
 .log-toolbar {
@@ -657,8 +673,21 @@ onUnmounted(() => {
 
 .send-box {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
+}
+
+.send-input {
+  display: flex;
+  flex: 1;
+  min-height: 96px;
+}
+
+.send-input :deep(textarea) {
+  height: 100%;
+  resize: none;
 }
 
 .send-options {
@@ -686,10 +715,6 @@ onUnmounted(() => {
 
 .interval-input {
   width: 120px;
-}
-
-.send-actions {
-  margin-left: auto;
 }
 
 .stats-row {
@@ -747,13 +772,19 @@ onUnmounted(() => {
   font-size: 13px;
 }
 
-@media (max-width: 600px) {
-  .endpoint-field {
-    width: 100%;
+@media (max-width: 900px) {
+  .io-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .send-actions {
-    margin-left: 0;
+  .io-side > .workspace-section,
+  .send-box,
+  .send-input {
+    flex: none;
+  }
+
+  .io-side > .workspace-section {
+    overflow: visible;
   }
 }
 </style>

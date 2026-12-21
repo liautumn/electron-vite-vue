@@ -1,3 +1,5 @@
+/// <reference types="vite-plugin-electron/electron-env" />
+
 // 从 electron 中导入核心模块
 import {app, BrowserWindow, shell} from 'electron'
 
@@ -10,6 +12,9 @@ import path from 'node:path'
 // Node.js 操作系统信息
 import os from 'node:os'
 
+// 主进程调试（Node.js inspector）
+import inspector from 'node:inspector'
+
 // 注册 mod
 import {registerSerial} from './mod/serial'
 import {registerTcp} from './mod/tcp'
@@ -19,7 +24,11 @@ import {registerWs} from './mod/ws'
 import log, {getLogDirectory, getLogFilePath} from './utils/logger'
 import {closeLoadingWindow, createLoadingWindow} from './utils/loading'
 
-app.commandLine.appendSwitch('remote-debugging-port', '9229')
+// 调试端口可用环境变量覆盖
+const REMOTE_DEBUGGING_PORT = process.env.REMOTE_DEBUGGING_PORT ?? '9229'
+const MAIN_INSPECT_PORT = Number(process.env.MAIN_INSPECT_PORT ?? 9230)
+
+app.commandLine.appendSwitch('remote-debugging-port', REMOTE_DEBUGGING_PORT)
 
 // 在 ESM 中模拟 __dirname
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -58,6 +67,9 @@ export const VITE_PUBLIC = VITE_DEV_SERVER_URL
 
 process.env.VITE_PUBLIC = VITE_PUBLIC
 
+// build:test（--mode test）构建可调试版本
+const DEBUG_BUILD = import.meta.env.MODE === 'test'
+
 log.info('Main process bootstrapped', {
     isPackaged: app.isPackaged,
     logDirectory: getLogDirectory(),
@@ -82,6 +94,15 @@ if (process.platform === 'win32') app.setAppUserModelId(app.getName())
 if (!app.requestSingleInstanceLock()) {
     app.quit()
     process.exit(0)
+}
+
+// 调试构建自动开启主进程 inspector；默认 9229 已被渲染进程 remote-debugging-port 占用
+if (DEBUG_BUILD && !inspector.url()) {
+    try {
+        inspector.open(MAIN_INSPECT_PORT, '0.0.0.0', false)
+    } catch (error) {
+        log.warn('Failed to open main process inspector', error)
+    }
 }
 
 // 主窗口引用（防止被 GC 回收）
@@ -130,8 +151,8 @@ async function createWindow() {
     // 移除菜单栏，避免按 Alt 键重新显示（Windows / Linux）
     window.removeMenu()
 
-    // 打包后的应用禁止 Ctrl+R / Cmd+R 刷新
-    if (app.isPackaged) {
+    // 打包后的应用禁止 Ctrl+R / Cmd+R 刷新（调试构建除外）
+    if (app.isPackaged && !DEBUG_BUILD) {
         window.webContents.on('before-input-event', (event, input) => {
             if (
                 input.type === 'keyDown' &&
@@ -192,6 +213,7 @@ async function createWindow() {
     } else {
         // 生产模式：加载本地 HTML
         await window.loadFile(indexHtml)
+        if (DEBUG_BUILD) window.webContents.openDevTools()
     }
 
     // =======================

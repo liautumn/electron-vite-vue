@@ -11,22 +11,30 @@
         justify-content: center;
         background: #ffffff;
       }
-      picture, img {
+      html[data-theme='dark'] body { background: #000000; }
+      img {
         display: block;
         width: min(46vw, 320px);
         height: min(46vh, 320px);
         user-select: none;
         -webkit-user-drag: none;
       }
-      @media (prefers-color-scheme: dark) {
-        body { background: #000000; }
-      }
     </style>
   </head>
   <body>
-    <picture>
-      <source srcset="loading/loading-white.svg" media="(prefers-color-scheme: dark)" />
-      <img src="loading/loading-black.svg" alt="" />
-    </picture>
+    <img id="loading-logo" src="loading/loading-black.svg" alt="" />
+    <script>
+      const LOGO_LIGHT = 'loading/loading-black.svg'
+      const LOGO_DARK = 'loading/loading-white.svg'
+
+      window.setLoadingTheme = theme => {
+        const dark = theme === 'dark'
+          || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.getElementById('loading-logo').src = dark ? LOGO_DARK : LOGO_LIGHT
+      }
+
+      window.setLoadingTheme(new URLSearchParams(location.search).get('theme'))
+    </script>
   </body>
 </html>

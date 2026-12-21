@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
+import {storeToRefs} from 'pinia'
 import {Connection, Delete, Position} from '@element-plus/icons-vue'
 import type { IpcRendererEvent } from 'electron'
 import type {MqttMessageEvent, MqttQoS, MqttSubscriptionGrant} from '../../electron/preload/mod/mqtt'
+import {useMqttConfigStore} from '../stores/mqttConfig'
 
 type SelectOption<T = string | number | boolean> = {
     label: string
@@ -30,21 +32,12 @@ const qosOptions: SelectOption<MqttQoS>[] = [
     {label: 'QoS 2', value: 2},
 ]
 
-const createClientId = () => `electron_vite_vue_${Math.random().toString(16).slice(2, 10)}`
+const {
+    brokerUrl, clientId, username, password, cleanSession, reconnectPeriod,
+    subscribeTopic, subscribeQos, publishTopic, publishQos, retain
+} = storeToRefs(useMqttConfigStore())
 
-const clientId = ref(createClientId())
-const brokerUrl = ref('mqtt://127.0.0.1:1883')
-const username = ref('')
-const password = ref('')
-const cleanSession = ref(true)
-const reconnectPeriod = ref(1000)
-
-const subscribeTopic = ref('test_topic')
-const subscribeQos = ref<MqttQoS>(0)
-const publishTopic = ref('test_topic')
-const publishQos = ref<MqttQoS>(0)
 const publishPayload = ref('Hello from electron-vite-vue')
-const retain = ref(false)
 
 const connectionState = ref<ConnectionState>('disconnected')
 const log = ref('')

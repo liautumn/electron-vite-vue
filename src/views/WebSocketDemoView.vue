@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
+import {storeToRefs} from 'pinia'
 import {Connection, Delete, Position} from '@element-plus/icons-vue'
 import type {WsCloseEvent, WsErrorEvent, WsMessageEvent} from '../../electron/preload/mod/ws'
 import {createLogger} from '../utils/logger'
+import {useWebsocketConfigStore} from '../stores/websocketConfig'
 
 defineOptions({name: 'websocket-demo'})
 
@@ -36,20 +38,14 @@ const protocolOptions: SelectOption[] = [
 
 const log = createLogger('websocket-demo')
 
-const protocol = ref('ws')
-const host = ref('127.0.0.1')
-const port = ref(9501)
-const path = ref('/')
+const {protocol, host, port, path, heartbeatSeconds, jsonDecode} = storeToRefs(useWebsocketConfigStore())
 
 const connectionState = ref<ConnectionState>('idle')
 const connectingUrl = ref('')
 
 const sendContent = ref('')
 
-const heartbeatSeconds = ref(1)
 const heartbeatRunning = ref(false)
-
-const jsonDecode = ref(true)
 const clearOnReceive = ref(false)
 const pauseReceive = ref(false)
 

@@ -2,7 +2,9 @@
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import type { InputInstance } from 'element-plus'
 import { Clock, Connection, Delete, Position, Refresh } from '@element-plus/icons-vue'
+import {storeToRefs} from 'pinia'
 import type { SerialDataBits, SerialParity, SerialStopBits } from '../../electron/preload/mod/serial'
+import { useSerialTcpConfigStore } from '../stores/serialTcpConfig'
 
 type SelectOption<T = string | number | boolean> = {
   label: string
@@ -66,33 +68,23 @@ const lineEndingOptions: SelectOption<LineEnding>[] = [
   {label: 'CR+LF (\\r\\n)', value: 'crlf'}
 ]
 
-const mode = ref<Mode>('serial')
+const {
+  mode, portPath, baudRate, dataBits, parity, stopBits, flowControl,
+  host, tcpPort, hexSend, lineEnding, sendInterval, displayFormat, autoScroll
+} = storeToRefs(useSerialTcpConfigStore())
+
 const log = ref('')
 const logRef = ref<InputInstance>()
 
 const serialConnected = ref(false)
 const tcpConnected = ref(false)
 
-const portPath = ref('')
-const baudRate = ref<number>(9600)
-const dataBits = ref<SerialDataBits>(8)
-const parity = ref<SerialParity>('none')
-const stopBits = ref<SerialStopBits>(1)
-const flowControl = ref<'none' | 'hardware'>('none')
 const comList = ref<SelectOption<string>[]>([
   {value: '', label: '请选择串口'}
 ])
 
-const host = ref('')
-const tcpPort = ref(8160)
-
 const sendInput = ref('')
-const hexSend = ref(true)
-const lineEnding = ref<LineEnding>('none')
 const autoSend = ref(false)
-const sendInterval = ref(1000)
-const displayFormat = ref<DisplayFormat>('hex')
-const autoScroll = ref(true)
 const historyVisible = ref(false)
 const sendHistory = ref<SendHistoryItem[]>([])
 

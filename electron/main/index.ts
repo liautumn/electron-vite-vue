@@ -28,8 +28,9 @@ import {closeLoadingWindow, createLoadingWindow} from './utils/loading'
 const REMOTE_DEBUGGING_PORT = process.env.REMOTE_DEBUGGING_PORT ?? '9229'
 const MAIN_INSPECT_PORT = Number(process.env.MAIN_INSPECT_PORT ?? 9230)
 
-// build:test（--mode test）构建可调试版本
+// build:test（--mode test）构建可调试版本；开发环境和测试构建可调试，正式包不可调试
 const DEBUG_BUILD = import.meta.env.MODE === 'test'
+const DEBUG_ENABLED = import.meta.env.DEV || DEBUG_BUILD
 
 // 在 ESM 中模拟 __dirname
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -68,8 +69,8 @@ export const VITE_PUBLIC = VITE_DEV_SERVER_URL
 
 process.env.VITE_PUBLIC = VITE_PUBLIC
 
-// 仅开发模式和测试调试构建开启渲染进程远程调试，正式包不开放
-if (VITE_DEV_SERVER_URL || DEBUG_BUILD) {
+// 仅开发环境和测试构建开启渲染进程远程调试，正式包不开放
+if (DEBUG_ENABLED) {
     app.commandLine.appendSwitch('remote-debugging-port', REMOTE_DEBUGGING_PORT)
 }
 
@@ -99,8 +100,8 @@ if (!app.requestSingleInstanceLock()) {
     process.exit(0)
 }
 
-// 调试构建自动开启主进程 inspector；默认 9229 已被渲染进程 remote-debugging-port 占用
-if (DEBUG_BUILD && !inspector.url()) {
+// 开发环境和测试构建自动开启主进程 inspector；默认 9229 已被渲染进程 remote-debugging-port 占用
+if (DEBUG_ENABLED && !inspector.url()) {
     try {
         inspector.open(MAIN_INSPECT_PORT, '0.0.0.0', false)
     } catch (error) {
@@ -155,7 +156,7 @@ async function createWindow() {
     window.removeMenu()
 
     // 打包后的应用禁止 Ctrl+R / Cmd+R 刷新（调试构建除外）
-    if (app.isPackaged && !DEBUG_BUILD) {
+    if (app.isPackaged && !DEBUG_ENABLED) {
         window.webContents.on('before-input-event', (event, input) => {
             if (
                 input.type === 'keyDown' &&

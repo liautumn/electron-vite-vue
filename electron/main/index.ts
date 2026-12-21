@@ -28,7 +28,8 @@ import {closeLoadingWindow, createLoadingWindow} from './utils/loading'
 const REMOTE_DEBUGGING_PORT = process.env.REMOTE_DEBUGGING_PORT ?? '9229'
 const MAIN_INSPECT_PORT = Number(process.env.MAIN_INSPECT_PORT ?? 9230)
 
-app.commandLine.appendSwitch('remote-debugging-port', REMOTE_DEBUGGING_PORT)
+// build:test（--mode test）构建可调试版本
+const DEBUG_BUILD = import.meta.env.MODE === 'test'
 
 // 在 ESM 中模拟 __dirname
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -67,8 +68,10 @@ export const VITE_PUBLIC = VITE_DEV_SERVER_URL
 
 process.env.VITE_PUBLIC = VITE_PUBLIC
 
-// build:test（--mode test）构建可调试版本
-const DEBUG_BUILD = import.meta.env.MODE === 'test'
+// 仅开发模式和测试调试构建开启渲染进程远程调试，正式包不开放
+if (VITE_DEV_SERVER_URL || DEBUG_BUILD) {
+    app.commandLine.appendSwitch('remote-debugging-port', REMOTE_DEBUGGING_PORT)
+}
 
 log.info('Main process bootstrapped', {
     isPackaged: app.isPackaged,

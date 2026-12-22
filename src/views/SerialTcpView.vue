@@ -3,6 +3,7 @@ import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import type { InputInstance } from 'element-plus'
 import { Clock, Connection, Delete, Position, Refresh } from '@element-plus/icons-vue'
 import {storeToRefs} from 'pinia'
+import {useI18n} from 'vue-i18n'
 import type { SerialDataBits, SerialParity, SerialStopBits } from '../../electron/preload/mod/serial'
 import { useSerialTcpConfigStore } from '../stores/serialTcpConfig'
 
@@ -26,6 +27,8 @@ type ErrorEvent = SessionEvent & {
 
 defineOptions({name: 'serial-tcp-demo'})
 
+const {t} = useI18n()
+
 type Mode = 'serial' | 'tcp'
 type DisplayFormat = 'text' | 'hex' | 'both'
 type LineEnding = 'none' | 'cr' | 'lf' | 'crlf'
@@ -33,40 +36,40 @@ type SendHistoryItem = { value: string; hex: boolean }
 
 const SESSION_ID = 0
 
-const modeOptions = [
-  {label: '串口', value: 'serial'},
-  {label: 'TCP', value: 'tcp'}
-]
+const modeOptions = computed<SelectOption<Mode>[]>(() => [
+  {label: t('demos.serialTcp.protocol.serial'), value: 'serial'},
+  {label: t('demos.serialTcp.protocol.tcp'), value: 'tcp'}
+])
 
 const baudOptions = [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
 const dataBitsOptions: SelectOption<SerialDataBits>[] = [
   {label: '7', value: 7},
   {label: '8', value: 8}
 ]
-const parityOptions: SelectOption<SerialParity>[] = [
-  {label: '无', value: 'none'},
-  {label: '偶校验', value: 'even'},
-  {label: '奇校验', value: 'odd'}
-]
+const parityOptions = computed<SelectOption<SerialParity>[]>(() => [
+  {label: t('demos.serialTcp.connection.parityOptions.none'), value: 'none'},
+  {label: t('demos.serialTcp.connection.parityOptions.even'), value: 'even'},
+  {label: t('demos.serialTcp.connection.parityOptions.odd'), value: 'odd'}
+])
 const stopBitsOptions: SelectOption<SerialStopBits>[] = [
   {label: '1', value: 1},
   {label: '2', value: 2}
 ]
-const flowControlOptions: SelectOption<'none' | 'hardware'>[] = [
-  {label: '无', value: 'none'},
-  {label: '硬件', value: 'hardware'}
-]
-const displayFormatOptions: SelectOption<DisplayFormat>[] = [
-  {label: '文本', value: 'text'},
-  {label: '十六进制', value: 'hex'},
-  {label: '文本+十六进制', value: 'both'}
-]
-const lineEndingOptions: SelectOption<LineEnding>[] = [
-  {label: '无', value: 'none'},
+const flowControlOptions = computed<SelectOption<'none' | 'hardware'>[]>(() => [
+  {label: t('demos.serialTcp.connection.flowControlOptions.none'), value: 'none'},
+  {label: t('demos.serialTcp.connection.flowControlOptions.hardware'), value: 'hardware'}
+])
+const displayFormatOptions = computed<SelectOption<DisplayFormat>[]>(() => [
+  {label: t('demos.serialTcp.receive.displayFormatOptions.text'), value: 'text'},
+  {label: t('demos.serialTcp.receive.displayFormatOptions.hex'), value: 'hex'},
+  {label: t('demos.serialTcp.receive.displayFormatOptions.both'), value: 'both'}
+])
+const lineEndingOptions = computed<SelectOption<LineEnding>[]>(() => [
+  {label: t('demos.serialTcp.send.lineEndingNone'), value: 'none'},
   {label: 'CR (\\r)', value: 'cr'},
   {label: 'LF (\\n)', value: 'lf'},
   {label: 'CR+LF (\\r\\n)', value: 'crlf'}
-]
+])
 
 const {
   mode, portPath, baudRate, dataBits, parity, stopBits, flowControl,
@@ -79,8 +82,10 @@ const logRef = ref<InputInstance>()
 const serialConnected = ref(false)
 const tcpConnected = ref(false)
 
-const comList = ref<SelectOption<string>[]>([
-  {value: '', label: '请选择串口'}
+const comList = ref<SelectOption<string>[]>([])
+const portOptions = computed<SelectOption<string>[]>(() => [
+  {value: '', label: t('demos.serialTcp.connection.selectPortOption')},
+  ...comList.value
 ])
 
 const sendInput = ref('')
@@ -93,7 +98,11 @@ const bytesReceived = ref(0)
 const elapsedSeconds = ref(0)
 
 const isSerial = computed(() => mode.value === 'serial')
-const modeLabel = computed(() => (isSerial.value ? '串口' : 'TCP'))
+const modeLabel = computed(() =>
+  isSerial.value
+    ? t('demos.serialTcp.protocol.serial')
+    : t('demos.serialTcp.protocol.tcp')
+)
 const isConnected = computed(() =>
   isSerial.value ? serialConnected.value : tcpConnected.value
 )
@@ -108,7 +117,9 @@ const dataRate = computed(() =>
   Math.round(bytesReceived.value / Math.max(elapsedSeconds.value, 1))
 )
 const sendPlaceholder = computed(() =>
-  hexSend.value ? '输入 HEX，例如 AA 01 02' : '输入要发送的数据'
+  hexSend.value
+    ? t('demos.serialTcp.send.placeholderHex')
+    : t('demos.serialTcp.send.placeholderText')
 )
 
 // 规范化 HEX 输入，便于校验与发送。
@@ -184,7 +195,7 @@ const startStats = (owner: Mode) => {
 
 // 刷新串口列表。
 const refreshPorts = async () => {
-  comList.value = [{value: '', label: '请选择串口'}]
+  comList.value = []
   try {
     const list = await window.serial.list()
     list.forEach((item: any) => {
@@ -193,16 +204,16 @@ const refreshPorts = async () => {
         label: item.friendlyName || item.path
       })
     })
-    appendLog('串口列表刷新成功')
+    appendLog(t('demos.serialTcp.log.refreshSuccess'))
   } catch (e) {
-    appendLog(`获取串口失败: ${e}`)
+    appendLog(t('demos.serialTcp.log.refreshFailed', {error: String(e)}))
   }
 }
 
 // 按模式连接。
 const connectSerial = () => {
   if (!portPath.value) {
-    appendLog('请选择串口')
+    appendLog(t('demos.serialTcp.log.selectPort'))
     return
   }
   window.serial.open({
@@ -219,7 +230,7 @@ const connectSerial = () => {
 const connectTcp = () => {
   const targetHost = host.value.trim()
   if (!targetHost || !tcpPort.value) {
-    appendLog('请填写 TCP 地址与端口')
+    appendLog(t('demos.serialTcp.log.tcpAddressRequired'))
     return
   }
   window.tcp.connect({
@@ -257,7 +268,7 @@ const buildPayload = () => {
   if (hexSend.value) {
     const hex = normalizeHex(raw)
     if (!isValidHex(hex)) {
-      appendLog('发送内容不是有效的 HEX')
+      appendLog(t('demos.serialTcp.log.invalidHex'))
       return null
     }
     return {bytes: hexToBytes(hex), hex, input: raw}
@@ -286,7 +297,7 @@ const sendData = async () => {
   if (!payload) return
 
   if (!isConnected.value) {
-    appendLog(`${modeLabel.value} 未连接`)
+    appendLog(t('demos.serialTcp.log.notConnected', {mode: modeLabel.value}))
     return
   }
 
@@ -295,12 +306,15 @@ const sendData = async () => {
     : window.tcp.getSessionById(SESSION_ID)
   const ok = await session.write(payload.hex)
   if (!ok) {
-    appendLog(`${modeLabel.value} 发送失败`)
+    appendLog(t('demos.serialTcp.log.sendFailed', {mode: modeLabel.value}))
     return
   }
 
   bytesSent.value += payload.bytes.length
-  appendLog(`${modeLabel.value} TX: ${formatPayload(payload.hex)}`)
+  appendLog(t('demos.serialTcp.log.tx', {
+    mode: modeLabel.value,
+    data: formatPayload(payload.hex)
+  }))
   addHistory({value: payload.input, hex: hexSend.value})
 }
 
@@ -352,7 +366,7 @@ const handleRx = (source: string, data: string) => {
   const hex = normalizeHex(String(data))
   if (!hex) return
   bytesReceived.value += Math.floor(hex.length / 2)
-  appendLog(`${source} RX: ${formatPayload(hex)}`)
+  appendLog(t('demos.serialTcp.log.rx', {source, data: formatPayload(hex)}))
 }
 
 const clearLog = () => {
@@ -375,41 +389,47 @@ onMounted(() => {
   disposers.push(serialSession.onOpen(() => {
     serialConnected.value = true
     startStats('serial')
-    appendLog('串口 已连接')
+    appendLog(t('demos.serialTcp.log.connected', {source: t('demos.serialTcp.protocol.serial')}))
   }))
 
   disposers.push(serialSession.onClose(() => {
     serialConnected.value = false
     stopStats('serial')
-    appendLog('串口 已断开')
+    appendLog(t('demos.serialTcp.log.disconnected', {source: t('demos.serialTcp.protocol.serial')}))
   }))
 
   disposers.push(serialSession.onData((payload: DataEvent) => {
-    handleRx('串口', payload.data)
+    handleRx(t('demos.serialTcp.protocol.serial'), payload.data)
   }))
 
   disposers.push(serialSession.onError((payload: ErrorEvent) => {
-    appendLog(`串口 错误: ${payload.message}`)
+    appendLog(t('demos.serialTcp.log.error', {
+      source: t('demos.serialTcp.protocol.serial'),
+      error: payload.message
+    }))
   }))
 
   disposers.push(tcpSession.onConnect(() => {
     tcpConnected.value = true
     startStats('tcp')
-    appendLog('TCP 已连接')
+    appendLog(t('demos.serialTcp.log.connected', {source: t('demos.serialTcp.protocol.tcp')}))
   }))
 
   disposers.push(tcpSession.onClose(() => {
     tcpConnected.value = false
     stopStats('tcp')
-    appendLog('TCP 已断开')
+    appendLog(t('demos.serialTcp.log.disconnected', {source: t('demos.serialTcp.protocol.tcp')}))
   }))
 
   disposers.push(tcpSession.onData((payload: DataEvent) => {
-    handleRx('TCP', payload.data)
+    handleRx(t('demos.serialTcp.protocol.tcp'), payload.data)
   }))
 
   disposers.push(tcpSession.onError((payload: ErrorEvent) => {
-    appendLog(`TCP 错误: ${payload.message}`)
+    appendLog(t('demos.serialTcp.log.error', {
+      source: t('demos.serialTcp.protocol.tcp'),
+      error: payload.message
+    }))
   }))
 
   onUnmounted(() => {
@@ -431,61 +451,61 @@ onUnmounted(() => {
       <div class="io-side">
         <section class="workspace-section">
           <div class="panel-title-row">
-            <div class="panel-title">连接方式</div>
+            <div class="panel-title">{{ t('demos.serialTcp.connection.title') }}</div>
             <el-tag :type="isConnected ? 'success' : 'info'" effect="plain">
-              {{ isConnected ? '已连接' : '未连接' }}
+              {{ isConnected ? t('demos.serialTcp.connection.connected') : t('demos.serialTcp.connection.disconnected') }}
             </el-tag>
           </div>
           <el-divider />
           <el-form label-position="top" class="connection-form">
-            <el-form-item label="协议" class="protocol-field">
-              <el-segmented v-model="mode" :options="modeOptions" aria-label="连接方式" />
+            <el-form-item :label="t('demos.serialTcp.connection.protocol')" class="protocol-field">
+              <el-segmented v-model="mode" :options="modeOptions" :aria-label="t('demos.serialTcp.connection.ariaLabel')" />
             </el-form-item>
             <template v-if="isSerial">
-              <el-form-item label="串口" class="endpoint-field">
-                <el-select v-model="portPath" placeholder="选择串口">
-                  <el-option v-for="option in comList" :key="option.value" :label="option.label" :value="option.value" />
+              <el-form-item :label="t('demos.serialTcp.connection.serialPort')" class="endpoint-field">
+                <el-select v-model="portPath" :placeholder="t('demos.serialTcp.connection.selectPort')">
+                  <el-option v-for="option in portOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="波特率" class="field-rate">
+              <el-form-item :label="t('demos.serialTcp.connection.baudRate')" class="field-rate">
                 <el-select v-model="baudRate" filterable allow-create default-first-option>
                   <el-option v-for="rate in baudOptions" :key="rate" :label="String(rate)" :value="rate" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="数据位">
+              <el-form-item :label="t('demos.serialTcp.connection.dataBits')">
                 <el-select v-model="dataBits">
                   <el-option v-for="option in dataBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="校验位">
+              <el-form-item :label="t('demos.serialTcp.connection.parity')">
                 <el-select v-model="parity">
                   <el-option v-for="option in parityOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="停止位">
+              <el-form-item :label="t('demos.serialTcp.connection.stopBits')">
                 <el-select v-model="stopBits">
                   <el-option v-for="option in stopBitsOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="流控">
+              <el-form-item :label="t('demos.serialTcp.connection.flowControl')">
                 <el-select v-model="flowControl">
                   <el-option v-for="option in flowControlOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
             </template>
             <template v-else>
-              <el-form-item label="TCP 地址" class="endpoint-field">
+              <el-form-item :label="t('demos.serialTcp.connection.tcpHost')" class="endpoint-field">
                 <el-input v-model="host" placeholder="192.168.1.100" @keyup.enter="connect" />
               </el-form-item>
-              <el-form-item label="端口" class="field-port">
+              <el-form-item :label="t('demos.serialTcp.connection.port')" class="field-port">
                 <el-input-number v-model="tcpPort" :min="1" :max="65535" controls-position="right" />
               </el-form-item>
             </template>
             <div class="action-buttons connection-actions">
-              <el-button type="primary" :icon="Connection" :disabled="isConnected" @click="connect">连接</el-button>
-              <el-button :disabled="!isConnected" @click="disconnect">断开</el-button>
-              <el-tooltip v-if="isSerial" content="刷新串口">
-                <el-button :icon="Refresh" aria-label="刷新串口" @click="refreshPorts" />
+              <el-button type="primary" :icon="Connection" :disabled="isConnected" @click="connect">{{ t('demos.serialTcp.connection.connect') }}</el-button>
+              <el-button :disabled="!isConnected" @click="disconnect">{{ t('demos.serialTcp.connection.disconnect') }}</el-button>
+              <el-tooltip v-if="isSerial" :content="t('demos.serialTcp.connection.refreshPorts')">
+                <el-button :icon="Refresh" :aria-label="t('demos.serialTcp.connection.refreshPorts')" @click="refreshPorts" />
               </el-tooltip>
             </div>
           </el-form>
@@ -493,7 +513,7 @@ onUnmounted(() => {
 
         <section class="workspace-section">
           <div class="panel-title-row">
-            <div class="panel-title">发送</div>
+            <div class="panel-title">{{ t('demos.serialTcp.send.title') }}</div>
           </div>
           <el-divider />
           <div class="send-box">
@@ -503,17 +523,17 @@ onUnmounted(() => {
               :rows="4"
               class="send-input"
               :placeholder="sendPlaceholder"
-              aria-label="发送内容"
+              :aria-label="t('demos.serialTcp.send.contentLabel')"
             />
             <div class="send-options">
-              <el-checkbox v-model="hexSend">HEX 发送</el-checkbox>
+              <el-checkbox v-model="hexSend">{{ t('demos.serialTcp.send.hexSend') }}</el-checkbox>
               <div class="inline-field">
-                <span class="inline-label">行结束符</span>
+                <span class="inline-label">{{ t('demos.serialTcp.send.lineEnding') }}</span>
                 <el-select v-model="lineEnding" :disabled="hexSend" class="line-ending-select">
                   <el-option v-for="option in lineEndingOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </div>
-              <el-checkbox v-model="autoSend">自动发送</el-checkbox>
+              <el-checkbox v-model="autoSend">{{ t('demos.serialTcp.send.autoSend') }}</el-checkbox>
               <el-input-number
                 v-model="sendInterval"
                 :min="100"
@@ -525,9 +545,9 @@ onUnmounted(() => {
               />
               <span class="inline-label">ms</span>
               <div class="action-buttons send-actions">
-                <el-button type="primary" :icon="Position" @click="sendData">发送</el-button>
-                <el-button @click="clearSendInput">清空</el-button>
-                <el-button :icon="Clock" @click="historyVisible = true">发送历史</el-button>
+                <el-button type="primary" :icon="Position" @click="sendData">{{ t('demos.serialTcp.send.send') }}</el-button>
+                <el-button @click="clearSendInput">{{ t('demos.serialTcp.send.clear') }}</el-button>
+                <el-button :icon="Clock" @click="historyVisible = true">{{ t('demos.serialTcp.send.history') }}</el-button>
               </div>
             </div>
           </div>
@@ -536,14 +556,14 @@ onUnmounted(() => {
 
       <section class="workspace-section receive-panel">
         <div class="panel-title-row">
-          <div class="panel-title">接收</div>
+          <div class="panel-title">{{ t('demos.serialTcp.receive.title') }}</div>
           <div class="log-toolbar">
-            <el-select v-model="displayFormat" class="display-format-select" aria-label="显示格式">
+            <el-select v-model="displayFormat" class="display-format-select" :aria-label="t('demos.serialTcp.receive.displayFormat')">
               <el-option v-for="option in displayFormatOptions" :key="option.value" :label="option.label" :value="option.value" />
             </el-select>
-            <el-checkbox v-model="autoScroll">自动滚动</el-checkbox>
-            <el-tooltip content="清空日志">
-              <el-button text :icon="Delete" aria-label="清空日志" @click="clearLog" />
+            <el-checkbox v-model="autoScroll">{{ t('demos.serialTcp.receive.autoScroll') }}</el-checkbox>
+            <el-tooltip :content="t('demos.serialTcp.receive.clearLog')">
+              <el-button text :icon="Delete" :aria-label="t('demos.serialTcp.receive.clearLog')" @click="clearLog" />
             </el-tooltip>
           </div>
         </div>
@@ -556,22 +576,30 @@ onUnmounted(() => {
             type="textarea"
             class="log-textarea"
             :rows="14"
-            aria-label="收发日志"
-            placeholder="收发日志"
+            :aria-label="t('demos.serialTcp.receive.logLabel')"
+            :placeholder="t('demos.serialTcp.receive.logLabel')"
           />
 
           <div class="stats-row">
-            <span class="stat-item">已发送：<strong>{{ bytesSent }}</strong> 字节</span>
-            <span class="stat-item">已接收：<strong>{{ bytesReceived }}</strong> 字节</span>
-            <span class="stat-item">连接时间：<strong>{{ durationText }}</strong></span>
-            <span class="stat-item">数据速率：<strong>{{ dataRate }}</strong> B/s</span>
+            <i18n-t keypath="demos.serialTcp.stats.sent" tag="span" class="stat-item" scope="global">
+              <template #bytes><strong>{{ bytesSent }}</strong></template>
+            </i18n-t>
+            <i18n-t keypath="demos.serialTcp.stats.received" tag="span" class="stat-item" scope="global">
+              <template #bytes><strong>{{ bytesReceived }}</strong></template>
+            </i18n-t>
+            <i18n-t keypath="demos.serialTcp.stats.duration" tag="span" class="stat-item" scope="global">
+              <template #duration><strong>{{ durationText }}</strong></template>
+            </i18n-t>
+            <i18n-t keypath="demos.serialTcp.stats.rate" tag="span" class="stat-item" scope="global">
+              <template #rate><strong>{{ dataRate }}</strong></template>
+            </i18n-t>
           </div>
         </div>
       </section>
     </div>
 
-    <el-dialog v-model="historyVisible" title="发送历史" width="520px">
-      <div v-if="sendHistory.length === 0" class="history-empty">暂无发送历史</div>
+    <el-dialog v-model="historyVisible" :title="t('demos.serialTcp.send.history')" width="520px">
+      <div v-if="sendHistory.length === 0" class="history-empty">{{ t('demos.serialTcp.history.empty') }}</div>
       <div v-else class="history-list">
         <button
           v-for="(item, index) in sendHistory"
@@ -581,14 +609,14 @@ onUnmounted(() => {
           @click="useHistory(item)"
         >
           <el-tag size="small" :type="item.hex ? 'warning' : 'info'" effect="plain">
-            {{ item.hex ? 'HEX' : '文本' }}
+            {{ item.hex ? 'HEX' : t('demos.serialTcp.common.text') }}
           </el-tag>
           <span class="history-value">{{ item.value }}</span>
         </button>
       </div>
       <template #footer>
-        <el-button :disabled="sendHistory.length === 0" @click="clearHistory">清空历史</el-button>
-        <el-button @click="historyVisible = false">关闭</el-button>
+        <el-button :disabled="sendHistory.length === 0" @click="clearHistory">{{ t('demos.serialTcp.history.clear') }}</el-button>
+        <el-button @click="historyVisible = false">{{ t('demos.serialTcp.history.close') }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -697,7 +725,7 @@ onUnmounted(() => {
 
 .inline-label {
   color: var(--app-text-secondary);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
   white-space: nowrap;
 }
 
@@ -715,7 +743,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 8px 24px;
   color: var(--app-text-secondary);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 .stat-item strong {
@@ -725,7 +753,7 @@ onUnmounted(() => {
 
 .history-empty {
   color: var(--app-text-secondary);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
   text-align: center;
   padding: 24px 0;
 }
@@ -761,7 +789,7 @@ onUnmounted(() => {
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 @media (max-width: 900px) {

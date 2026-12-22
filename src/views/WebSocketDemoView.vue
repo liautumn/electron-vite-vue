@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
 import {storeToRefs} from 'pinia'
+import {useI18n} from 'vue-i18n'
 import {Connection, Delete, Position} from '@element-plus/icons-vue'
 import type {WsCloseEvent, WsErrorEvent, WsMessageEvent} from '../../electron/preload/mod/ws'
 import {createLogger} from '../utils/logger'
@@ -35,6 +36,8 @@ const protocolOptions: SelectOption[] = [
   {label: 'ws://', value: 'ws'},
   {label: 'wss://', value: 'wss'},
 ]
+
+const {t} = useI18n()
 
 const log = createLogger('websocket-demo')
 
@@ -82,15 +85,15 @@ const canConnect = computed(() =>
 const statusLabel = computed(() => {
   switch (connectionState.value) {
     case 'connecting':
-      return '连接中'
+      return t('demos.websocket.status.connecting')
     case 'open':
-      return '已连接'
+      return t('demos.websocket.status.open')
     case 'closing':
-      return '关闭中'
+      return t('demos.websocket.status.closing')
     case 'closed':
-      return '已关闭'
+      return t('demos.websocket.status.closed')
     default:
-      return '未连接'
+      return t('demos.websocket.status.idle')
   }
 })
 
@@ -154,14 +157,14 @@ const clearMessages = () => {
 
 const connect = async () => {
   if (!wsUrl.value) {
-    appendDebug('warning', '请填写主机地址')
+    appendDebug('warning', t('demos.websocket.debug.hostRequired'))
     return
   }
 
   const url = wsUrl.value
   connectingUrl.value = url
   connectionState.value = 'connecting'
-  appendDebug('info', `正在连接: ${url}`)
+  appendDebug('info', t('demos.websocket.debug.connecting', {url}))
 
   try {
     await window.ws.connect({url})
@@ -169,7 +172,7 @@ const connect = async () => {
     const message = normalizeError(error)
     connectionState.value = 'idle'
     log.error('WebSocket connect failed', {url, error: message})
-    appendDebug('danger', `连接失败: ${message}`)
+    appendDebug('danger', t('demos.websocket.debug.connectFailed', {message}))
   }
 }
 
@@ -183,13 +186,13 @@ const disconnect = async () => {
     const message = normalizeError(error)
     connectionState.value = 'closed'
     log.error('WebSocket disconnect failed', {error: message})
-    appendDebug('danger', `断开失败: ${message}`)
+    appendDebug('danger', t('demos.websocket.debug.disconnectFailed', {message}))
   }
 }
 
 const sendMessage = async (content: string) => {
   if (!isConnected.value) {
-    appendDebug('warning', 'WebSocket 未连接，无法发送')
+    appendDebug('warning', t('demos.websocket.debug.notConnected'))
     return false
   }
 
@@ -198,7 +201,7 @@ const sendMessage = async (content: string) => {
   } catch (error) {
     const message = normalizeError(error)
     log.error('WebSocket send failed', {error: message})
-    appendDebug('danger', `发送失败: ${message}`)
+    appendDebug('danger', t('demos.websocket.debug.sendFailed', {message}))
     return false
   }
 
@@ -208,7 +211,7 @@ const sendMessage = async (content: string) => {
 
 const sendManual = async () => {
   if (!sendContent.value) {
-    appendDebug('warning', '发送内容为空')
+    appendDebug('warning', t('demos.websocket.debug.emptyContent'))
     return
   }
 
@@ -230,19 +233,22 @@ const stopHeartbeat = () => {
 const handleHeartbeatChange = (enabled: string | number | boolean) => {
   if (!enabled) {
     stopHeartbeat()
-    appendDebug('info', '停止定时发送')
+    appendDebug('info', t('demos.websocket.debug.heartbeatStopped'))
     return
   }
 
   if (!sendContent.value) {
     heartbeatRunning.value = false
-    appendDebug('warning', '发送内容为空')
+    appendDebug('warning', t('demos.websocket.debug.emptyContent'))
     return
   }
 
   clearHeartbeatTimer()
   const seconds = Math.max(1, Number(heartbeatSeconds.value) || 1)
-  appendDebug('info', `开始定时发送，每隔 ${seconds} 秒发送: ${sendContent.value}`)
+  appendDebug(
+    'info',
+    t('demos.websocket.debug.heartbeatStarted', {seconds, content: sendContent.value})
+  )
   heartbeatTimer = setInterval(() => {
     if (!isConnected.value) {
       stopHeartbeat()
@@ -254,13 +260,13 @@ const handleHeartbeatChange = (enabled: string | number | boolean) => {
 }
 
 onMounted(() => {
-  appendDebug('success', 'WebSocket Demo 已就绪')
+  appendDebug('success', t('demos.websocket.debug.ready'))
 
   disposers.push(
     window.ws.onOpen(() => {
       connectionState.value = 'open'
       log.info('WebSocket opened', {url: connectingUrl.value})
-      appendDebug('success', `连接成功: ${connectingUrl.value}`)
+      appendDebug('success', t('demos.websocket.debug.connected', {url: connectingUrl.value}))
     }),
     window.ws.onMessage((payload: WsMessageEvent) => {
       if (pauseReceive.value) return
@@ -272,11 +278,14 @@ onMounted(() => {
       connectionState.value = 'closed'
       const detail = `code ${payload.code}${payload.reason ? `, ${payload.reason}` : ''}`
       log.info('WebSocket closed', {url: connectingUrl.value, detail})
-      appendDebug(payload.wasClean ? 'info' : 'warning', `连接已关闭 (${detail})`)
+      appendDebug(
+        payload.wasClean ? 'info' : 'warning',
+        t('demos.websocket.debug.closed', {detail})
+      )
     }),
     window.ws.onError((payload: WsErrorEvent) => {
       log.error('WebSocket error', {url: connectingUrl.value, message: payload.message})
-      appendDebug('danger', `连接错误: ${payload.message}`)
+      appendDebug('danger', t('demos.websocket.debug.connectionError', {message: payload.message}))
     })
   )
 })
@@ -294,41 +303,41 @@ onUnmounted(() => {
       <div class="ws-side">
         <section class="workspace-section">
           <div class="panel-title-row">
-            <div class="panel-title">服务器配置</div>
+            <div class="panel-title">{{ t('demos.websocket.connection.title') }}</div>
             <el-tag :type="statusType" effect="plain">{{ statusLabel }}</el-tag>
           </div>
           <el-divider />
           <el-form label-position="top" class="panel-stack">
             <div class="address-grid">
-              <el-form-item label="协议">
-                <el-select v-model="protocol" aria-label="协议">
+              <el-form-item :label="t('demos.websocket.connection.protocol')">
+                <el-select v-model="protocol" :aria-label="t('demos.websocket.connection.protocol')">
                   <el-option v-for="option in protocolOptions" :key="option.value" :label="option.label" :value="option.value" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="地址">
+              <el-form-item :label="t('demos.websocket.connection.host')">
                 <el-input v-model="host" placeholder="127.0.0.1" />
               </el-form-item>
-              <el-form-item label="端口">
+              <el-form-item :label="t('demos.websocket.connection.port')">
                 <el-input-number v-model="port" :min="1" :max="65535" controls-position="right" />
               </el-form-item>
-              <el-form-item label="路径">
+              <el-form-item :label="t('demos.websocket.connection.path')">
                 <el-input v-model="path" placeholder="/" />
               </el-form-item>
             </div>
             <div class="url-preview">
-              <span class="inline-label">拼接地址</span>
+              <span class="inline-label">{{ t('demos.websocket.connection.composedUrl') }}</span>
               <code>{{ wsUrl || '—' }}</code>
             </div>
             <div class="action-buttons">
-              <el-button type="primary" :icon="Connection" :disabled="!canConnect" @click="connect">连接</el-button>
-              <el-button :disabled="canConnect" @click="disconnect">断开</el-button>
+              <el-button type="primary" :icon="Connection" :disabled="!canConnect" @click="connect">{{ t('demos.websocket.connection.connect') }}</el-button>
+              <el-button :disabled="canConnect" @click="disconnect">{{ t('demos.websocket.connection.disconnect') }}</el-button>
             </div>
           </el-form>
         </section>
 
         <section class="workspace-section send-section">
           <div class="panel-title-row">
-            <div class="panel-title">发包设置</div>
+            <div class="panel-title">{{ t('demos.websocket.send.title') }}</div>
           </div>
           <el-divider />
           <div class="send-panel">
@@ -336,12 +345,12 @@ onUnmounted(() => {
               v-model="sendContent"
               type="textarea"
               class="content-input"
-              placeholder="需要发送到服务端的内容（定时发送与手动发送共用）"
-              aria-label="发送内容"
+              :placeholder="t('demos.websocket.send.placeholder')"
+              :aria-label="t('demos.websocket.send.contentAria')"
             />
             <div class="send-row send-row--split">
               <div class="send-timer">
-                <span class="row-label">定时发送</span>
+                <span class="row-label">{{ t('demos.websocket.send.timedSend') }}</span>
                 <el-switch v-model="heartbeatRunning" :disabled="!isConnected" @change="handleHeartbeatChange" />
                 <el-input-number
                   v-model="heartbeatSeconds"
@@ -350,9 +359,9 @@ onUnmounted(() => {
                   controls-position="right"
                   :disabled="heartbeatRunning"
                 />
-                <span class="row-label">秒</span>
+                <span class="row-label">{{ t('demos.websocket.send.seconds') }}</span>
               </div>
-              <el-button type="primary" :icon="Position" :disabled="!isConnected" @click="sendManual">发送</el-button>
+              <el-button type="primary" :icon="Position" :disabled="!isConnected" @click="sendManual">{{ t('demos.websocket.send.send') }}</el-button>
             </div>
           </div>
         </section>
@@ -361,17 +370,17 @@ onUnmounted(() => {
       <div class="ws-main">
         <section class="workspace-section chat-section">
           <div class="panel-title-row">
-            <div class="panel-title">消息记录</div>
+            <div class="panel-title">{{ t('demos.websocket.messages.title') }}</div>
             <div class="chat-toolbar">
-              <el-checkbox v-model="jsonDecode">收包 JSON 解码</el-checkbox>
-              <el-checkbox v-model="clearOnReceive">收包清空记录</el-checkbox>
-              <el-checkbox v-model="pauseReceive">暂停接收</el-checkbox>
-              <el-button text :icon="Delete" @click="clearMessages">清空消息</el-button>
+              <el-checkbox v-model="jsonDecode">{{ t('demos.websocket.messages.jsonDecode') }}</el-checkbox>
+              <el-checkbox v-model="clearOnReceive">{{ t('demos.websocket.messages.clearOnReceive') }}</el-checkbox>
+              <el-checkbox v-model="pauseReceive">{{ t('demos.websocket.messages.pauseReceive') }}</el-checkbox>
+              <el-button text :icon="Delete" @click="clearMessages">{{ t('demos.websocket.messages.clear') }}</el-button>
             </div>
           </div>
           <el-divider />
-          <div ref="chatBox" class="chat-box" aria-label="消息记录">
-            <div v-if="!messages.length" class="chat-empty">暂无消息</div>
+          <div ref="chatBox" class="chat-box" :aria-label="t('demos.websocket.messages.ariaLabel')">
+            <div v-if="!messages.length" class="chat-empty">{{ t('demos.websocket.messages.empty') }}</div>
             <div
               v-for="item in messages"
               :key="item.id"
@@ -381,7 +390,7 @@ onUnmounted(() => {
               <div class="chat-bubble">
                 <div class="chat-meta">
                   <span>
-                    {{ item.direction === 'send' ? '发送' : '接收' }}
+                    {{ item.direction === 'send' ? t('demos.websocket.messages.sent') : t('demos.websocket.messages.received') }}
                     <template v-if="item.binary"> · BINARY</template>
                   </span>
                   <span>{{ formatChatTime(item.timestamp) }}</span>
@@ -394,11 +403,11 @@ onUnmounted(() => {
 
         <section class="workspace-section debug-section">
           <div class="panel-title-row">
-            <div class="panel-title">调试消息</div>
+            <div class="panel-title">{{ t('demos.websocket.debug.title') }}</div>
           </div>
           <el-divider />
           <div ref="debugBox" class="debug-box">
-            <div v-if="!debugLogs.length" class="empty-tip">暂无调试消息</div>
+            <div v-if="!debugLogs.length" class="empty-tip">{{ t('demos.websocket.debug.empty') }}</div>
             <div v-for="item in debugLogs" :key="item.id" class="debug-line">
               <span class="debug-time">{{ item.time }} =></span>
               <span :class="`debug-${item.type}`">{{ item.content }}</span>
@@ -500,7 +509,7 @@ onUnmounted(() => {
 
 .row-label {
   color: var(--app-text-secondary);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
   white-space: nowrap;
 }
 
@@ -529,12 +538,12 @@ onUnmounted(() => {
 .url-preview code {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 .inline-label {
   color: var(--app-text-secondary);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
   white-space: nowrap;
 }
 
@@ -556,7 +565,7 @@ onUnmounted(() => {
   border-radius: 4px;
   background: var(--el-fill-color-blank);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
   line-height: 1.5;
 }
 
@@ -586,7 +595,7 @@ onUnmounted(() => {
 
 .empty-tip {
   color: var(--el-text-color-placeholder);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 .chat-section {
@@ -619,7 +628,7 @@ onUnmounted(() => {
 
 .chat-empty {
   color: var(--el-text-color-placeholder);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 .chat-row {
@@ -636,7 +645,7 @@ onUnmounted(() => {
   border: 1px solid var(--app-border);
   border-radius: 8px;
   background: var(--el-fill-color-light);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 .chat-row--send .chat-bubble {
@@ -648,7 +657,7 @@ onUnmounted(() => {
   display: flex;
   gap: 8px;
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale));
 }
 
 .chat-payload {

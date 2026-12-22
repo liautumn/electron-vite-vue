@@ -2,6 +2,9 @@ import {defineStore} from 'pinia'
 import {ref, watch} from 'vue'
 import i18n from '../i18n'
 import type {AppLocale} from '../i18n'
+import {createLogger} from '../utils/logger'
+
+const log = createLogger('locale')
 
 // 默认语言设置
 // AppLocale 是项目中定义的语言类型（例如：'zh' | 'en'）
@@ -35,6 +38,7 @@ export const useLocaleStore = defineStore(
                 // 这里直接修改其 value
                 // @ts-ignore 用于忽略类型检查（某些 i18n 版本下的类型问题）
                 i18n.global.locale.value = newLocale
+                log.info('Locale changed', {locale: newLocale})
             },
             // immediate: true
             // 表示在监听器创建时立即执行一次回调

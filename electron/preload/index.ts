@@ -4,6 +4,9 @@ import {registerSerialRenderer} from './mod/serial'
 import {registerMqttRenderer} from './mod/mqtt'
 import {registerSqliteRenderer} from './mod/sqlite'
 import {registerWsRenderer} from './mod/ws'
+import {registerAutoStartRenderer} from './mod/autostart'
+import {registerNotificationRenderer} from './mod/notification'
+import {registerConfirmOnExitRenderer} from './mod/confirmOnExit'
 
 // 注册 mod
 registerIpcRenderer()
@@ -12,3 +15,6 @@ registerSerialRenderer()
 registerMqttRenderer()
 registerSqliteRenderer()
 registerWsRenderer()
+registerAutoStartRenderer()
+registerNotificationRenderer()
+registerConfirmOnExitRenderer()

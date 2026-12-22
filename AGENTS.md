@@ -12,6 +12,8 @@
 
 Use the project's `electron-log` wrappers; do not import `electron-log` directly or use `console.*` for application logs.
 
+- Every feature must log: when adding or changing a feature, log its entry actions, key state changes, success/failure results and errors through the module's scoped logger (`log.info` for actions/state changes, `log.warn` for recoverable failures, `log.error` for exceptions). Do not ship a feature without logs.
+
 - Renderer (`src/**`): `import {createLogger} from '<relative>/utils/logger'`, then `const log = createLogger('scope')` and `log.info(...)` / `log.warn(...)` / `log.error(...)` / `log.debug(...)`. Use the default `logger` export only for messages without a module scope.
 - Main process (`electron/main/**`): `import {createLogger} from '../utils/logger'` and use it the same way. `getLogDirectory()` and `getLogFilePath()` return the log file locations.
 - Use a short kebab-case scope matching the module name (e.g. `mqtt`, `home-page`).

@@ -1,22 +1,28 @@
+import type {Component} from 'vue'
+import {ChatDotRound, Coin, Collection, Connection, House, Promotion} from '@element-plus/icons-vue'
+
 export type MenuItem = {
   routeName: string
-  label: string
+  labelKey: string
+  icon: Component
   children?: MenuItem[]
 }
 
 export const menuItems: MenuItem[] = [
   {
     routeName: 'home',
-    label: '首页',
+    labelKey: 'menu.home',
+    icon: House,
   },
   {
     routeName: 'demos',
-    label: '示例合集',
+    labelKey: 'menu.demos',
+    icon: Collection,
     children: [
-      {routeName: 'serial-tcp-demo', label: '串口/TCP 通信'},
-      {routeName: 'websocket-demo', label: 'WebSocket Demo'},
-      {routeName: 'mqtt-demo', label: 'MQTT Demo'},
-      {routeName: 'sqlite-demo', label: 'SQLite Demo'},
+      {routeName: 'serial-tcp-demo', labelKey: 'menu.serialTcp', icon: Connection},
+      {routeName: 'websocket-demo', labelKey: 'menu.websocket', icon: ChatDotRound},
+      {routeName: 'mqtt-demo', labelKey: 'menu.mqtt', icon: Promotion},
+      {routeName: 'sqlite-demo', labelKey: 'menu.sqlite', icon: Coin},
     ],
   },
 ]

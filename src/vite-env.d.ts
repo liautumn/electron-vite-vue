@@ -13,4 +13,7 @@ interface Window {
     mqtt: typeof import('../electron/preload/mod/mqtt').mqttApi
     sqlite: typeof import('../electron/preload/mod/sqlite').sqliteApi
     ws: typeof import('../electron/preload/mod/ws').wsApi
+    autoStart: typeof import('../electron/preload/mod/autostart').autoStartApi
+    notification: typeof import('../electron/preload/mod/notification').notificationApi
+    confirmOnExit: typeof import('../electron/preload/mod/confirmOnExit').confirmOnExitApi
 }

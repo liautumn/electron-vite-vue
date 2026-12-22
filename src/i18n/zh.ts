@@ -1,7 +1,42 @@
+import {mqttMessages} from './demos/mqtt'
+import {serialTcpMessages} from './demos/serialTcp'
+import {sqliteMessages} from './demos/sqlite'
+import {websocketMessages} from './demos/websocket'
+
 const zh = {
+  common: {
+    cancel: '取消',
+    requestFailed: '请求失败'
+  },
+  menu: {
+    home: '首页',
+    demos: '示例合集',
+    serialTcp: '串口/TCP 通信',
+    websocket: 'WebSocket Demo',
+    mqtt: 'MQTT Demo',
+    sqlite: 'SQLite Demo'
+  },
+  layout: {
+    console: '设备控制台',
+    settings: '设置',
+    collapseNav: '收起导航',
+    expandNav: '展开导航',
+    switchNav: '切换导航',
+    closeNav: '关闭导航',
+    workspace: '工作台',
+    messages: '消息',
+    clearMessages: '清空',
+    noMessages: '暂无消息'
+  },
+  notFound: {
+    title: '页面不存在',
+    message: '页面不存在或者已被移动',
+    backHome: '返回首页'
+  },
   home: {
     title: 'Electron + Vite + Vue',
     description: '开箱即用的 Electron + Vite + Vue 3 桌面应用模板，内置路由、国际化、主题切换与设备通信示例。',
+    testMessage: '发送测试消息',
     stats: {
       electron: 'Electron 版本',
       vue: 'Vue 版本',
@@ -16,6 +51,62 @@ const zh = {
       device: {title: '设备通信', description: '串口、TCP、WebSocket、MQTT 调试示例'},
       storage: {title: '本地存储', description: 'better-sqlite3 数据读写演示'}
     }
+  },
+  settings: {
+    title: '设置',
+    tabs: {
+      general: '常规',
+      about: '关于'
+    },
+    appearance: '外观',
+    language: '语言',
+    theme: '主题',
+    themeOptions: {
+      system: '跟随系统',
+      light: '浅色',
+      dark: '暗黑'
+    },
+    accentColor: '强调色',
+    accentColorLabel: '强调色 {color}',
+    customAccent: '自定义强调色',
+    fontSize: '文字大小',
+    autoStart: '开机自启',
+    notification: '桌面通知',
+    confirmOnExit: '退出前询问',
+    reset: '恢复默认设置',
+    resetConfirmTitle: '恢复默认设置',
+    resetConfirmMessage: '确定要将设置恢复为默认值吗？',
+    resetConfirmButton: '恢复默认',
+    resetSuccess: '已恢复默认设置',
+    about: {
+      version: '版本 v{version}',
+      checkUpdate: '检查更新',
+      changelog: '更新内容',
+      autoUpdate: '自动更新',
+      updateInterval: '检查更新间隔',
+      intervals: {
+        m30: '30 分钟',
+        h1: '1 小时',
+        h6: '6 小时',
+        h24: '24 小时'
+      },
+      officialUrl: '官方地址',
+      feedback: {
+        title: '问题反馈',
+        description: '描述你遇到的问题或建议，支持粘贴图片',
+        submit: '提交反馈',
+        dialogTitle: '意见反馈',
+        placeholder: '请输入反馈内容，可描述复现步骤或期望结果',
+        uploadTip: '支持粘贴截图或点击添加图片，最多 4 张',
+        cancel: '取消'
+      }
+    }
+  },
+  demos: {
+    mqtt: mqttMessages.zh,
+    serialTcp: serialTcpMessages.zh,
+    sqlite: sqliteMessages.zh,
+    websocket: websocketMessages.zh
   }
 } as const
 

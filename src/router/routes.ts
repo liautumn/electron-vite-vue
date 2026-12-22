@@ -13,7 +13,7 @@ export const routes: RouteRecordRaw[] = [
         component: HomeView,
         alias: '/home',
         meta: {
-            title: '首页',
+            title: 'menu.home',
             keepAlive: true,
             permission: 'app:home:view',
         },
@@ -23,7 +23,7 @@ export const routes: RouteRecordRaw[] = [
         name: 'demos',
         component: RouterView,
         meta: {
-            title: '示例合集',
+            title: 'menu.demos',
             requiresAuth: false,
             permission: 'app:demos:view',
         },
@@ -39,7 +39,7 @@ export const routes: RouteRecordRaw[] = [
                 component: SerialTcpView,
                 alias: '/serial-tcp-demo',
                 meta: {
-                    title: '串口/TCP 通信',
+                    title: 'menu.serialTcp',
                     permission: 'app:demos:serial-tcp',
                 },
             },
@@ -49,7 +49,7 @@ export const routes: RouteRecordRaw[] = [
                 component: WebSocketDemoView,
                 alias: '/websocket-demo',
                 meta: {
-                    title: 'WebSocket Demo',
+                    title: 'menu.websocket',
                     permission: 'app:demos:websocket',
                 },
             },
@@ -59,7 +59,7 @@ export const routes: RouteRecordRaw[] = [
                 component: MqttDemoView,
                 alias: '/mqtt-demo',
                 meta: {
-                    title: 'MQTT Demo',
+                    title: 'menu.mqtt',
                     permission: 'app:demos:mqtt',
                 },
             },
@@ -69,7 +69,7 @@ export const routes: RouteRecordRaw[] = [
                 component: SqliteDemoView,
                 alias: '/sqlite-demo',
                 meta: {
-                    title: 'SQLite Demo',
+                    title: 'menu.sqlite',
                     permission: 'app:demos:sqlite',
                 },
             },
@@ -80,7 +80,7 @@ export const routes: RouteRecordRaw[] = [
         name: 'not-found',
         component: NotFoundView,
         meta: {
-            title: '页面不存在',
+            title: 'notFound.title',
             layout: 'blank',
         },
     },

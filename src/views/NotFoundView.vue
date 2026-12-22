@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import {useI18n} from 'vue-i18n'
 import {useRouter} from 'vue-router'
 
 defineOptions({ name: 'not-found' })
 
+const {t} = useI18n()
 const router = useRouter()
 
 const goHome = () => {
@@ -13,9 +15,9 @@ const goHome = () => {
 <template>
   <div class="not-found">
     <div class="code">404</div>
-    <p class="message">页面不存在或者已被移动</p>
+    <p class="message">{{ t('notFound.message') }}</p>
     <div class="actions">
-      <el-button type="primary" @click="goHome">返回首页</el-button>
+      <el-button type="primary" @click="goHome">{{ t('notFound.backHome') }}</el-button>
     </div>
   </div>
 </template>
@@ -32,7 +34,7 @@ const goHome = () => {
 }
 
 .code {
-  font-size: 64px;
+  font-size: calc(64px * var(--app-font-scale));
   font-weight: 700;
   letter-spacing: 0;
 }

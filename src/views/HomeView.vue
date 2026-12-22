@@ -1,10 +1,31 @@
 <script setup lang="ts">
+import {onUnmounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {Brush, ChatDotRound, Coin, Connection, Document, Guide} from '@element-plus/icons-vue'
+import {ElMessage} from 'element-plus'
+import {Bell, Brush, ChatDotRound, Coin, Connection, Document, Guide} from '@element-plus/icons-vue'
+import {useNotificationStore} from '../stores/notification'
 
 defineOptions({ name: 'home' })
 
 const {t} = useI18n()
+const notificationStore = useNotificationStore()
+
+// 延迟发送，便于切换到其他窗口测试后台系统通知
+const TEST_MESSAGE_DELAY = 3000
+const testMessagePending = ref(false)
+let testMessageTimer: number | undefined
+const sendTestMessage = () => {
+  if (testMessagePending.value) return
+  testMessagePending.value = true
+  ElMessage.info('3 秒后发送测试消息，可切换到其他窗口查看系统通知')
+  testMessageTimer = window.setTimeout(() => {
+    testMessagePending.value = false
+    notificationStore.push('测试消息', '这是一条来自首页的测试消息')
+  }, TEST_MESSAGE_DELAY)
+}
+onUnmounted(() => {
+  if (testMessageTimer !== undefined) window.clearTimeout(testMessageTimer)
+})
 
 const stats = [
   {value: '45.7', labelKey: 'home.stats.electron'},
@@ -30,6 +51,9 @@ const features = [
         <div class="hero-inner">
           <h1>{{ t('home.title') }}</h1>
           <p class="hero-text">{{ t('home.description') }}</p>
+          <div class="hero-actions">
+            <el-button type="primary" :icon="Bell" :loading="testMessagePending" @click="sendTestMessage">{{ t('home.testMessage') }}</el-button>
+          </div>
         </div>
       </section>
 
@@ -82,12 +106,16 @@ const features = [
 }
 
 .hero h1 {
-  font-size: 24px;
+  font-size: calc(24px * var(--app-font-scale));
   margin: 0;
 }
 
 .hero-text {
   margin: 0;
+}
+
+.hero-actions {
+  margin-top: 8px;
 }
 
 .home-card {
@@ -114,13 +142,13 @@ const features = [
 }
 
 .stat-card strong {
-  font-size: 20px;
+  font-size: calc(20px * var(--app-font-scale));
   font-weight: 600;
   line-height: 1.25;
 }
 
 .stat-card span {
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
   font-weight: 500;
   color: var(--el-text-color-regular);
 }
@@ -142,18 +170,18 @@ const features = [
   border-radius: 8px;
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
-  font-size: 17px;
+  font-size: calc(17px * var(--app-font-scale));
 }
 
 .feature-card h3 {
-  font-size: 14px;
+  font-size: calc(14px * var(--app-font-scale));
   font-weight: 600;
   margin: 0 0 4px;
 }
 
 .feature-card p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--app-font-scale));
   line-height: 1.55;
   color: var(--el-text-color-secondary);
 }

@@ -5,6 +5,7 @@ import {
 import {unref} from 'vue' // 从 ref 中取值，避免 .value
 import {routes} from './routes' // 静态路由表
 import {useUserStore} from '../stores/user' // 权限与登录态来源
+import i18n from '../i18n'
 
 const router = createRouter({
     history: createWebHashHistory(), // 哈希路由，适配 file:// 或本地
@@ -16,7 +17,8 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-    document.title = typeof to.meta?.title === 'string' ? to.meta.title : '' // 设置标题
+    const titleKey = typeof to.meta?.title === 'string' ? to.meta.title : ''
+    document.title = titleKey ? i18n.global.t(titleKey) : '' // 设置标题
 
     const userStore = useUserStore() // 读取登录/权限
     const requiresAuth = to.meta?.requiresAuth // 是否需要登录

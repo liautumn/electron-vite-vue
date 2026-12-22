@@ -1,0 +1,106 @@
+export const sqliteMessages = {
+  zh: {
+    search: {
+      placeholder: '按姓名/邮箱搜索',
+      search: '搜索',
+      clear: '清空',
+    },
+    actions: {
+      refresh: '刷新列表',
+      create: '新增',
+    },
+    table: {
+      name: '姓名',
+      age: '年龄',
+      email: '邮箱',
+      createdAt: '创建时间',
+      updatedAt: '更新时间',
+      actions: '操作',
+      edit: '编辑',
+      delete: '删除',
+      deleteConfirm: '确定删除这条数据吗？',
+    },
+    dialog: {
+      createTitle: '新增用户',
+      editTitle: '编辑用户',
+      cancel: '取消',
+      save: '保存',
+      create: '新增',
+    },
+    form: {
+      name: '姓名',
+      namePlaceholder: '请输入姓名',
+      age: '年龄',
+      agePlaceholder: '请输入年龄',
+      email: '邮箱',
+      emailPlaceholder: '请输入邮箱',
+    },
+    validation: {
+      nameRequired: '姓名不能为空',
+      emailRequired: '邮箱不能为空',
+      ageInvalid: '年龄必须是大于等于 0 的数字',
+    },
+    errors: {
+      updateNotFound: '未找到要更新的数据',
+      deleteNotFound: '未找到要删除的数据',
+      editNotFound: '未找到要编辑的数据',
+    },
+    messages: {
+      createSuccess: '新增成功',
+      updateSuccess: '更新成功',
+      deleteSuccess: '删除成功',
+    },
+  },
+  en: {
+    search: {
+      placeholder: 'Search by name/email',
+      search: 'Search',
+      clear: 'Clear',
+    },
+    actions: {
+      refresh: 'Refresh List',
+      create: 'Add',
+    },
+    table: {
+      name: 'Name',
+      age: 'Age',
+      email: 'Email',
+      createdAt: 'Created At',
+      updatedAt: 'Updated At',
+      actions: 'Actions',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleteConfirm: 'Delete this record?',
+    },
+    dialog: {
+      createTitle: 'Add User',
+      editTitle: 'Edit User',
+      cancel: 'Cancel',
+      save: 'Save',
+      create: 'Add',
+    },
+    form: {
+      name: 'Name',
+      namePlaceholder: 'Enter name',
+      age: 'Age',
+      agePlaceholder: 'Enter age',
+      email: 'Email',
+      emailPlaceholder: 'Enter email',
+    },
+    validation: {
+      nameRequired: 'Name is required',
+      emailRequired: 'Email is required',
+      ageInvalid: 'Age must be a number greater than or equal to 0',
+    },
+    errors: {
+      updateNotFound: 'Record to update not found',
+      deleteNotFound: 'Record to delete not found',
+      editNotFound: 'Record to edit not found',
+    },
+    messages: {
+      createSuccess: 'Created successfully',
+      updateSuccess: 'Updated successfully',
+      deleteSuccess: 'Deleted successfully',
+    },
+  },
+} as const

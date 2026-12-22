@@ -1,6 +1,7 @@
 import axios, {AxiosError, AxiosInstance} from 'axios'
 import type {ApiResponse} from "../types/api";
 import {useUserStore} from '../stores/user'
+import i18n from '../i18n'
 
 const request = axios.create({
     baseURL: import.meta.env.VITE_API_BASE,
@@ -28,7 +29,7 @@ request.interceptors.response.use(
         const res = response.data as ApiResponse
 
         if (res.code !== 200) {
-            return Promise.reject(new Error(res.msg || '请求失败'))
+            return Promise.reject(new Error(res.msg || i18n.global.t('common.requestFailed')))
         }
 
         // 直接返回后端 data

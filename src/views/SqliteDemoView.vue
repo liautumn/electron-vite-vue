@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, onMounted, reactive, ref} from 'vue'
+import {useI18n} from 'vue-i18n'
 import {ElMessage} from 'element-plus'
 import {Plus, Refresh} from '@element-plus/icons-vue'
 import {
@@ -12,6 +13,8 @@ import {
 import type {DemoUser} from '../models/demo-user'
 
 defineOptions({name: 'sqlite-demo'})
+
+const {t} = useI18n()
 
 const loading = ref(false)
 const users = ref<DemoUser[]>([])
@@ -53,9 +56,9 @@ const normalizeForm = () => {
   const email = form.email.trim()
   const age = Number(form.age)
 
-  if (!name) throw new Error('姓名不能为空')
-  if (!email) throw new Error('邮箱不能为空')
-  if (!Number.isFinite(age) || age < 0) throw new Error('年龄必须是大于等于 0 的数字')
+  if (!name) throw new Error(t('demos.sqlite.validation.nameRequired'))
+  if (!email) throw new Error(t('demos.sqlite.validation.emailRequired'))
+  if (!Number.isFinite(age) || age < 0) throw new Error(t('demos.sqlite.validation.ageInvalid'))
 
   return {
     name,
@@ -132,13 +135,13 @@ const handleSubmit = async () => {
 
     if (form.id !== undefined) {
       const updated = await updateDemoUser({id: form.id, ...payload})
-      if (!updated) throw new Error('未找到要更新的数据')
+      if (!updated) throw new Error(t('demos.sqlite.errors.updateNotFound'))
     } else {
       await createDemoUser(payload)
     }
 
     editorVisible.value = false
-    showSuccess(editing ? '更新成功' : '新增成功')
+    showSuccess(editing ? t('demos.sqlite.messages.updateSuccess') : t('demos.sqlite.messages.createSuccess'))
     await loadUsers()
   } catch (error) {
     showError(error)
@@ -150,14 +153,14 @@ const handleSubmit = async () => {
 const handleDelete = async (row: DemoUser) => {
   try {
     const deleted = await deleteDemoUser(row.id)
-    if (!deleted) throw new Error('未找到要删除的数据')
+    if (!deleted) throw new Error(t('demos.sqlite.errors.deleteNotFound'))
 
     if (form.id === row.id) {
       resetForm()
     }
 
     await loadUsers()
-    showSuccess('删除成功')
+    showSuccess(t('demos.sqlite.messages.deleteSuccess'))
   } catch (error) {
     showError(error)
   }
@@ -166,7 +169,7 @@ const handleDelete = async (row: DemoUser) => {
 const handleEdit = async (id: number) => {
   try {
     const user = await queryDemoUserById(id)
-    if (!user) throw new Error('未找到要编辑的数据')
+    if (!user) throw new Error(t('demos.sqlite.errors.editNotFound'))
 
     form.id = user.id
     form.name = user.name
@@ -192,26 +195,26 @@ onMounted(async () => {
             <el-input
               v-model="keyword"
               clearable
-              placeholder="按姓名/邮箱搜索"
+              :placeholder="t('demos.sqlite.search.placeholder')"
               @keyup.enter="handleSearch"
             />
-            <el-button type="primary" @click="handleSearch">搜索</el-button>
-            <el-button type="primary" plain @click="handleResetSearch">清空</el-button>
+            <el-button type="primary" @click="handleSearch">{{ t('demos.sqlite.search.search') }}</el-button>
+            <el-button type="primary" plain @click="handleResetSearch">{{ t('demos.sqlite.search.clear') }}</el-button>
           </div>
           <div class="actions">
-            <el-button :icon="Refresh" @click="loadUsers">刷新列表</el-button>
-            <el-button type="primary" :icon="Plus" @click="handleCreate">新增</el-button>
+            <el-button :icon="Refresh" @click="loadUsers">{{ t('demos.sqlite.actions.refresh') }}</el-button>
+            <el-button type="primary" :icon="Plus" @click="handleCreate">{{ t('demos.sqlite.actions.create') }}</el-button>
           </div>
         </div>
 
         <el-table v-loading="loading" :data="users" border stripe class="table">
           <el-table-column prop="id" label="ID" width="80" sortable />
-          <el-table-column prop="name" label="姓名" min-width="120" />
-          <el-table-column prop="age" label="年龄" width="80" />
-          <el-table-column prop="email" label="邮箱" min-width="180" />
-          <el-table-column prop="createdAt" label="创建时间" min-width="180" />
-          <el-table-column prop="updatedAt" label="更新时间" min-width="180" />
-          <el-table-column label="操作" width="140" fixed="right">
+          <el-table-column prop="name" :label="t('demos.sqlite.table.name')" min-width="120" />
+          <el-table-column prop="age" :label="t('demos.sqlite.table.age')" width="80" />
+          <el-table-column prop="email" :label="t('demos.sqlite.table.email')" min-width="180" />
+          <el-table-column prop="createdAt" :label="t('demos.sqlite.table.createdAt')" min-width="180" />
+          <el-table-column prop="updatedAt" :label="t('demos.sqlite.table.updatedAt')" min-width="180" />
+          <el-table-column :label="t('demos.sqlite.table.actions')" width="140" fixed="right">
             <template #default="props">
               <div class="row-actions">
                 <el-button
@@ -220,15 +223,15 @@ onMounted(async () => {
                   link
                   @click="handleEdit(props.row.id)"
                 >
-                  编辑
+                  {{ t('demos.sqlite.table.edit') }}
                 </el-button>
-                <el-popconfirm title="确定删除这条数据吗？" @confirm="handleDelete(props.row)">
+                <el-popconfirm :title="t('demos.sqlite.table.deleteConfirm')" @confirm="handleDelete(props.row)">
                   <template #reference><el-button
                   size="small"
                   type="danger"
                   link
                 >
-                  删除
+                  {{ t('demos.sqlite.table.delete') }}
                   </el-button></template>
                 </el-popconfirm>
               </div>
@@ -253,7 +256,7 @@ onMounted(async () => {
       append-to-body
       destroy-on-close
       align-center
-      :title="isEditMode ? '编辑用户' : '新增用户'"
+      :title="isEditMode ? t('demos.sqlite.dialog.editTitle') : t('demos.sqlite.dialog.createTitle')"
       width="min(480px, calc(100vw - 32px))"
       :close-on-click-modal="false"
       :close-on-press-escape="!saving"
@@ -266,20 +269,20 @@ onMounted(async () => {
         class="editor-form"
         @submit.prevent="handleSubmit"
       >
-        <el-form-item label="姓名">
-          <el-input v-model="form.name" placeholder="请输入姓名" />
+        <el-form-item :label="t('demos.sqlite.form.name')">
+          <el-input v-model="form.name" :placeholder="t('demos.sqlite.form.namePlaceholder')" />
         </el-form-item>
-        <el-form-item label="年龄">
-          <el-input-number v-model="form.age" :min="0" placeholder="请输入年龄" controls-position="right" />
+        <el-form-item :label="t('demos.sqlite.form.age')">
+          <el-input-number v-model="form.age" :min="0" :placeholder="t('demos.sqlite.form.agePlaceholder')" controls-position="right" />
         </el-form-item>
-        <el-form-item label="邮箱">
-          <el-input v-model="form.email" placeholder="请输入邮箱" />
+        <el-form-item :label="t('demos.sqlite.form.email')">
+          <el-input v-model="form.email" :placeholder="t('demos.sqlite.form.emailPlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :disabled="saving" @click="editorVisible = false">取消</el-button>
+        <el-button :disabled="saving" @click="editorVisible = false">{{ t('demos.sqlite.dialog.cancel') }}</el-button>
         <el-button type="primary" native-type="submit" form="sqlite-user-form" :loading="saving">
-          {{ isEditMode ? '保存' : '新增' }}
+          {{ isEditMode ? t('demos.sqlite.dialog.save') : t('demos.sqlite.dialog.create') }}
         </el-button>
       </template>
     </el-dialog>

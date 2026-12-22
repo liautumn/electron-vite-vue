@@ -1,5 +1,8 @@
 import {defineStore} from 'pinia'
 import {computed, onScopeDispose, ref, watch} from 'vue'
+import {createLogger} from '../utils/logger'
+
+const log = createLogger('theme')
 
 // 主题偏好类型：表示用户选择的主题模式
 // light   ：强制浅色主题
@@ -9,6 +12,51 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 // 最终生效的主题类型
 // 不包含 system，因为 system 会被解析为 light 或 dark
 export type ResolvedTheme = 'light' | 'dark'
+
+// 强调色预设，默认橙色
+export const accentColors = ['#f97316', '#6366f1', '#006be6', '#14b8a6', '#22c55e', '#ec4899', '#6b7280']
+const defaultAccent = '#f97316'
+export {defaultAccent}
+export const defaultFontSize = 14
+const minFontSize = 12
+const maxFontSize = 18
+
+type Rgb = [number, number, number]
+
+const hexToRgb = (hex: string): Rgb => {
+    const value = hex.replace('#', '')
+    const full = value.length === 3 ? value.split('').map(c => c + c).join('') : value
+    return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) as Rgb
+}
+
+// 模拟 Element Plus 的 mix 算法：result = primary * (1 - weight) + mixRgb * weight
+const mixColor = (primary: Rgb, mixRgb: Rgb, weight: number): string => {
+    const channel = (i: number) => Math.round(primary[i] * (1 - weight) + mixRgb[i] * weight)
+    return `#${[0, 1, 2].map(i => channel(i).toString(16).padStart(2, '0')).join('')}`
+}
+
+// 将强调色写入 Element Plus 的主色与派生色阶
+const applyAccent = (theme: ResolvedTheme, hex: string) => {
+    if (typeof document === 'undefined') return
+    const color = /^#[0-9a-f]{6}$/i.test(hex) ? hex : defaultAccent
+    const primary = hexToRgb(color)
+    const root = document.documentElement
+    // 浅色主题派生色向白色混合，暗黑主题向页面底色混合
+    const mixBase: Rgb = theme === 'dark' ? [20, 20, 20] : [255, 255, 255]
+    const darkBase: Rgb = theme === 'dark' ? [255, 255, 255] : [0, 0, 0]
+    root.style.setProperty('--el-color-primary', color)
+    root.style.setProperty('--el-color-primary-rgb', primary.join(', '))
+    for (const level of [3, 5, 7, 8, 9]) {
+        root.style.setProperty(`--el-color-primary-light-${level}`, mixColor(primary, mixBase, level * 0.1))
+    }
+    root.style.setProperty('--el-color-primary-dark-2', mixColor(primary, darkBase, 0.2))
+}
+
+const applyFontSize = (size: number) => {
+    if (typeof document === 'undefined') return
+    const clamped = Math.min(maxFontSize, Math.max(minFontSize, Math.round(size || defaultFontSize)))
+    document.documentElement.style.setProperty('--app-font-scale', String(clamped / defaultFontSize))
+}
 // 获取当前系统主题（light / dark）
 const getSystemTheme = (): ResolvedTheme => {
     // 在 SSR / Node 环境下没有 window 或 matchMedia
@@ -39,6 +87,9 @@ export const useThemeStore = defineStore(
         // 用户选择的主题偏好
         // 默认值为 system（跟随系统）
         const preference = ref<ThemePreference>('system')
+        // 强调色与基准字号
+        const accentColor = ref(defaultAccent)
+        const fontSize = ref(defaultFontSize)
         // 当前系统主题（light / dark）
         // 初始化时立即获取一次
         const systemTheme = ref<ResolvedTheme>(getSystemTheme())
@@ -89,10 +140,29 @@ export const useThemeStore = defineStore(
             theme => applyTheme(theme),
             {immediate: true}
         )
+        // 主题或强调色变化时同步 Element Plus 的主色色阶
+        watch(
+            [resolvedTheme, accentColor],
+            ([theme, accent]) => {
+                applyAccent(theme, accent)
+                log.info('Accent applied', {theme, accentColor: accent})
+            },
+            {immediate: true}
+        )
+        // 字号变化时同步全局字体缩放
+        watch(
+            fontSize,
+            size => {
+                applyFontSize(size)
+                log.info('Font size changed', {fontSize: size})
+            },
+            {immediate: true}
+        )
         // 同步主题偏好给主进程：启动画面据此适配深浅，并持久化给下次启动
         watch(
             preference,
             pref => {
+                log.info('Theme preference changed', {preference: pref})
                 if (typeof window === 'undefined' || !window.ipcRenderer) return
                 window.ipcRenderer.send('app:theme', pref)
             },
@@ -104,6 +174,10 @@ export const useThemeStore = defineStore(
         return {
             // 当前主题偏好（light / dark / system）
             preference,
+            // 强调色（十六进制颜色值）
+            accentColor,
+            // 基准字号（px）
+            fontSize,
             // 当前实际生效的主题（light / dark）
             resolvedTheme,
             // 修改主题偏好的方法

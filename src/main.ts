@@ -2,7 +2,6 @@ import {createApp} from 'vue'
 import {createPinia} from 'pinia'
 import piniaPersist from 'pinia-plugin-persistedstate'
 import ElementPlus from 'element-plus'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import App from './App.vue'
 import router from './router'
 import i18n from './i18n'
@@ -36,8 +35,8 @@ useLocaleStore(pinia)
 // 启动时刷新一遍默认权限，避免旧的持久化权限把新菜单过滤掉
 useUserStore(pinia).refreshPermissions()
 
-// 挂载 Element Plus UI
-app.use(ElementPlus, {locale: zhCn})
+// 挂载 Element Plus UI（内置文案语言由 App.vue 的 el-config-provider 同步）
+app.use(ElementPlus)
 
 // 指令：权限控制（v-permission）
 app.directive('permission', permissionDirective)

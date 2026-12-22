@@ -1,7 +1,42 @@
+import {mqttMessages} from './demos/mqtt'
+import {serialTcpMessages} from './demos/serialTcp'
+import {sqliteMessages} from './demos/sqlite'
+import {websocketMessages} from './demos/websocket'
+
 const en = {
+  common: {
+    cancel: 'Cancel',
+    requestFailed: 'Request failed'
+  },
+  menu: {
+    home: 'Home',
+    demos: 'Examples',
+    serialTcp: 'Serial/TCP',
+    websocket: 'WebSocket Demo',
+    mqtt: 'MQTT Demo',
+    sqlite: 'SQLite Demo'
+  },
+  layout: {
+    console: 'Device Console',
+    settings: 'Settings',
+    collapseNav: 'Collapse',
+    expandNav: 'Expand',
+    switchNav: 'Toggle navigation',
+    closeNav: 'Close navigation',
+    workspace: 'Workspace',
+    messages: 'Messages',
+    clearMessages: 'Clear',
+    noMessages: 'No messages'
+  },
+  notFound: {
+    title: 'Page Not Found',
+    message: 'The page does not exist or has been moved',
+    backHome: 'Back to Home'
+  },
   home: {
     title: 'Electron + Vite + Vue',
     description: 'A ready-to-use Electron + Vite + Vue 3 desktop template with routing, i18n, theming, and device communication demos.',
+    testMessage: 'Send Test Message',
     stats: {
       electron: 'Electron Version',
       vue: 'Vue Version',
@@ -16,6 +51,62 @@ const en = {
       device: {title: 'Device Communication', description: 'Serial port, TCP, WebSocket, and MQTT demos'},
       storage: {title: 'Local Storage', description: 'better-sqlite3 data read/write demo'}
     }
+  },
+  settings: {
+    title: 'Settings',
+    tabs: {
+      general: 'General',
+      about: 'About'
+    },
+    appearance: 'Appearance',
+    language: 'Language',
+    theme: 'Theme',
+    themeOptions: {
+      system: 'System',
+      light: 'Light',
+      dark: 'Dark'
+    },
+    accentColor: 'Accent Color',
+    accentColorLabel: 'Accent color {color}',
+    customAccent: 'Custom accent color',
+    fontSize: 'Font Size',
+    autoStart: 'Launch at Login',
+    notification: 'Desktop Notifications',
+    confirmOnExit: 'Confirm on Exit',
+    reset: 'Restore Defaults',
+    resetConfirmTitle: 'Restore Defaults',
+    resetConfirmMessage: 'Are you sure you want to restore all settings to their defaults?',
+    resetConfirmButton: 'Restore',
+    resetSuccess: 'Settings restored to defaults',
+    about: {
+      version: 'Version v{version}',
+      checkUpdate: 'Check for Updates',
+      changelog: "What's New",
+      autoUpdate: 'Auto Update',
+      updateInterval: 'Update Check Interval',
+      intervals: {
+        m30: '30 minutes',
+        h1: '1 hour',
+        h6: '6 hours',
+        h24: '24 hours'
+      },
+      officialUrl: 'Official Website',
+      feedback: {
+        title: 'Feedback',
+        description: 'Describe the issue or suggestion you have; images can be pasted',
+        submit: 'Submit Feedback',
+        dialogTitle: 'Feedback',
+        placeholder: 'Describe the issue, including steps to reproduce or expected result',
+        uploadTip: 'Paste a screenshot or click to add images, up to 4',
+        cancel: 'Cancel'
+      }
+    }
+  },
+  demos: {
+    mqtt: mqttMessages.en,
+    serialTcp: serialTcpMessages.en,
+    sqlite: sqliteMessages.en,
+    websocket: websocketMessages.en
   }
 } as const
 

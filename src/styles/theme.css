@@ -1,6 +1,13 @@
 :root {
     color-scheme: light;
     font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --app-font-scale: 1;
+    --el-font-size-extra-large: calc(20px * var(--app-font-scale));
+    --el-font-size-large: calc(18px * var(--app-font-scale));
+    --el-font-size-medium: calc(16px * var(--app-font-scale));
+    --el-font-size-base: calc(14px * var(--app-font-scale));
+    --el-font-size-small: calc(13px * var(--app-font-scale));
+    --el-font-size-extra-small: calc(12px * var(--app-font-scale));
     --el-color-primary-rgb: 0, 107, 230;
     --el-color-primary: #006be6;
     --el-color-primary-light-3: #4d97ee;
@@ -52,7 +59,7 @@ body,
 body {
     background: var(--bg-color);
     color: var(--text-color);
-    font-size: 14px;
+    font-size: calc(14px * var(--app-font-scale));
     line-height: 1.5;
 }
 
@@ -81,7 +88,7 @@ body {
 
 .workspace-page .panel-title,
 .workspace-page .card-title {
-    font-size: 15px;
+    font-size: calc(15px * var(--app-font-scale));
     font-weight: 600;
     line-height: 24px;
 }
@@ -126,7 +133,7 @@ body {
 
 .workspace-page .el-form-item__label {
     color: var(--app-text-secondary);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale));
     line-height: 20px;
     margin-bottom: 6px;
     padding: 0;
@@ -157,7 +164,7 @@ body {
 .workspace-page .muted-text,
 .workspace-page .muted {
     color: var(--app-text-secondary);
-    font-size: 13px;
+    font-size: calc(13px * var(--app-font-scale));
     overflow-wrap: anywhere;
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue'
 import {storeToRefs} from 'pinia'
+import {useI18n} from 'vue-i18n'
 import {Connection, Delete, Position} from '@element-plus/icons-vue'
 import type { IpcRendererEvent } from 'electron'
 import type {MqttMessageEvent, MqttQoS, MqttSubscriptionGrant} from '../../electron/preload/mod/mqtt'
@@ -13,6 +14,8 @@ type SelectOption<T = string | number | boolean> = {
 }
 
 defineOptions({name: 'mqtt-demo'})
+
+const {t} = useI18n()
 
 type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'offline'
 
@@ -48,11 +51,11 @@ let chatId = 0
 const isConnected = computed(() => connectionState.value === 'connected')
 
 const statusLabel = computed(() => {
-    if (connectionState.value === 'connecting') return '连接中'
-    if (connectionState.value === 'connected') return '已连接'
-    if (connectionState.value === 'reconnecting') return '重连中'
-    if (connectionState.value === 'offline') return '离线'
-    return '未连接'
+    if (connectionState.value === 'connecting') return t('demos.mqtt.status.connecting')
+    if (connectionState.value === 'connected') return t('demos.mqtt.status.connected')
+    if (connectionState.value === 'reconnecting') return t('demos.mqtt.status.reconnecting')
+    if (connectionState.value === 'offline') return t('demos.mqtt.status.offline')
+    return t('demos.mqtt.status.disconnected')
 })
 
 const statusColor = computed(() => {
@@ -90,12 +93,12 @@ const normalizeError = (error: unknown) => {
 const connect = async () => {
     const url = brokerUrl.value.trim()
     if (!url) {
-        appendLog('请填写 Broker URL')
+        appendLog(t('demos.mqtt.log.brokerUrlRequired'))
         return
     }
 
     connectionState.value = 'connecting'
-    appendLog(`开始连接 Broker: ${url}`)
+    appendLog(t('demos.mqtt.log.connecting', {url}))
 
     try {
         await window.mqtt.connect({
@@ -108,7 +111,7 @@ const connect = async () => {
         })
     } catch (error) {
         connectionState.value = 'disconnected'
-        appendLog(`连接请求失败: ${normalizeError(error)}`)
+        appendLog(t('demos.mqtt.log.connectRequestFailed', {error: normalizeError(error)}))
     }
 }
 
@@ -116,16 +119,16 @@ const disconnect = async () => {
     try {
         await window.mqtt.disconnect()
         connectionState.value = 'disconnected'
-        appendLog('已发送断开请求')
+        appendLog(t('demos.mqtt.log.disconnectRequested'))
     } catch (error) {
-        appendLog(`断开失败: ${normalizeError(error)}`)
+        appendLog(t('demos.mqtt.log.disconnectFailed', {error: normalizeError(error)}))
     }
 }
 
 const subscribe = async () => {
     const topic = subscribeTopic.value.trim()
     if (!topic) {
-        appendLog('请填写订阅 Topic')
+        appendLog(t('demos.mqtt.log.subscribeTopicRequired'))
         return
     }
 
@@ -137,31 +140,31 @@ const subscribe = async () => {
         const summary = granted.length
             ? granted.map((item) => `${item.topic} (QoS ${item.qos})`).join(', ')
             : `${topic} (QoS ${subscribeQos.value})`
-        appendLog(`订阅成功: ${summary}`)
+        appendLog(t('demos.mqtt.log.subscribeSuccess', {summary}))
     } catch (error) {
-        appendLog(`订阅失败: ${normalizeError(error)}`)
+        appendLog(t('demos.mqtt.log.subscribeFailed', {error: normalizeError(error)}))
     }
 }
 
 const unsubscribe = async () => {
     const topic = subscribeTopic.value.trim()
     if (!topic) {
-        appendLog('请填写取消订阅 Topic')
+        appendLog(t('demos.mqtt.log.unsubscribeTopicRequired'))
         return
     }
 
     try {
         await window.mqtt.unsubscribe(topic)
-        appendLog(`取消订阅成功: ${topic}`)
+        appendLog(t('demos.mqtt.log.unsubscribeSuccess', {topic}))
     } catch (error) {
-        appendLog(`取消订阅失败: ${normalizeError(error)}`)
+        appendLog(t('demos.mqtt.log.unsubscribeFailed', {error: normalizeError(error)}))
     }
 }
 
 const publish = async () => {
     const topic = publishTopic.value.trim()
     if (!topic) {
-        appendLog('请填写发布 Topic')
+        appendLog(t('demos.mqtt.log.publishTopicRequired'))
         return
     }
 
@@ -181,9 +184,9 @@ const publish = async () => {
             qos: publishQos.value,
             retain: retain.value,
         })
-        appendLog(`发布成功: ${topic} -> ${payload || '(empty)'}`)
+        appendLog(t('demos.mqtt.log.publishSuccess', {topic, payload: payload || '(empty)'}))
     } catch (error) {
-        appendLog(`发布失败: ${normalizeError(error)}`)
+        appendLog(t('demos.mqtt.log.publishFailed', {error: normalizeError(error)}))
     }
 }
 
@@ -198,27 +201,27 @@ const clearMessages = () => {
 const disposers: Array<() => void> = []
 
 onMounted(() => {
-    appendLog('MQTT Demo 已就绪。')
+    appendLog(t('demos.mqtt.log.ready'))
 
     disposers.push(
         window.mqtt.onConnect(() => {
             connectionState.value = 'connected'
-            appendLog('MQTT 已连接')
+            appendLog(t('demos.mqtt.log.connected'))
         }),
         window.mqtt.onReconnect(() => {
             connectionState.value = 'reconnecting'
-            appendLog('MQTT 重连中')
+            appendLog(t('demos.mqtt.log.reconnecting'))
         }),
         window.mqtt.onOffline(() => {
             connectionState.value = 'offline'
-            appendLog('MQTT 已离线')
+            appendLog(t('demos.mqtt.log.offline'))
         }),
         window.mqtt.onClose(() => {
             connectionState.value = 'disconnected'
-            appendLog('MQTT 连接已关闭')
+            appendLog(t('demos.mqtt.log.closed'))
         }),
         window.mqtt.onError((_event: IpcRendererEvent, message: string) => {
-            appendLog(`MQTT 错误: ${message}`)
+            appendLog(t('demos.mqtt.log.error', {message}))
         }),
         window.mqtt.onMessage((_event: IpcRendererEvent, message: MqttMessageEvent) => {
             appendChat({
@@ -229,7 +232,10 @@ onMounted(() => {
                 qos: message.qos,
                 retain: message.retain,
             })
-            appendLog(`收到消息: ${message.topic} -> ${message.payloadText || '(empty)'}`)
+            appendLog(t('demos.mqtt.log.messageReceived', {
+                topic: message.topic,
+                payload: message.payloadText || '(empty)',
+            }))
         })
     )
 })
@@ -246,7 +252,7 @@ onUnmounted(() => {
       <div class="mqtt-side">
         <section class="workspace-section">
           <div class="panel-title-row">
-            <div class="panel-title">Broker 配置</div>
+            <div class="panel-title">{{ t('demos.mqtt.connection.title') }}</div>
             <el-tag :type="statusColor" effect="plain">{{ statusLabel }}</el-tag>
           </div>
           <el-divider />
@@ -255,18 +261,18 @@ onUnmounted(() => {
               <el-input v-model="brokerUrl" placeholder="mqtt://127.0.0.1:1883" />
             </el-form-item>
             <div class="field-grid">
-              <el-form-item label="Client ID"><el-input v-model="clientId" placeholder="客户端 ID" /></el-form-item>
-              <el-form-item label="重连间隔 (ms)"><el-input-number v-model="reconnectPeriod" :min="0" :step="500" controls-position="right" /></el-form-item>
+              <el-form-item label="Client ID"><el-input v-model="clientId" :placeholder="t('demos.mqtt.connection.clientIdPlaceholder')" /></el-form-item>
+              <el-form-item :label="t('demos.mqtt.connection.reconnectPeriod')"><el-input-number v-model="reconnectPeriod" :min="0" :step="500" controls-position="right" /></el-form-item>
             </div>
             <div class="field-grid">
-              <el-form-item label="用户名"><el-input v-model="username" placeholder="可选" /></el-form-item>
-              <el-form-item label="密码"><el-input v-model="password" type="password" show-password placeholder="可选" /></el-form-item>
+              <el-form-item :label="t('demos.mqtt.connection.username')"><el-input v-model="username" :placeholder="t('demos.mqtt.connection.optional')" /></el-form-item>
+              <el-form-item :label="t('demos.mqtt.connection.password')"><el-input v-model="password" type="password" show-password :placeholder="t('demos.mqtt.connection.optional')" /></el-form-item>
             </div>
             <div class="actions-row">
               <el-checkbox v-model="cleanSession">Clean Session</el-checkbox>
               <div class="action-buttons">
-                <el-button type="primary" :icon="Connection" :disabled="isConnected" @click="connect">连接</el-button>
-                <el-button :disabled="!isConnected" @click="disconnect">断开</el-button>
+                <el-button type="primary" :icon="Connection" :disabled="isConnected" @click="connect">{{ t('demos.mqtt.connection.connect') }}</el-button>
+                <el-button :disabled="!isConnected" @click="disconnect">{{ t('demos.mqtt.connection.disconnect') }}</el-button>
               </div>
             </div>
           </el-form>
@@ -274,17 +280,17 @@ onUnmounted(() => {
 
         <section class="workspace-section send-section">
           <div class="panel-title-row">
-            <div class="panel-title">发布</div>
+            <div class="panel-title">{{ t('demos.mqtt.publish.title') }}</div>
           </div>
           <el-divider />
           <el-form label-position="top" class="send-panel">
-            <el-form-item label="Topic"><el-input v-model="publishTopic" placeholder="发布 Topic" /></el-form-item>
+            <el-form-item label="Topic"><el-input v-model="publishTopic" :placeholder="t('demos.mqtt.publish.topicPlaceholder')" /></el-form-item>
             <el-form-item label="Payload" class="payload-field">
               <el-input
                 v-model="publishPayload"
                 type="textarea"
                 class="payload-input"
-                placeholder="消息内容"
+                :placeholder="t('demos.mqtt.publish.payloadPlaceholder')"
               />
             </el-form-item>
             <div class="send-row send-row--split">
@@ -294,7 +300,7 @@ onUnmounted(() => {
                 </el-select>
                 <el-checkbox v-model="retain">Retain</el-checkbox>
               </div>
-              <el-button type="primary" :icon="Position" :disabled="!isConnected" @click="publish">发布</el-button>
+              <el-button type="primary" :icon="Position" :disabled="!isConnected" @click="publish">{{ t('demos.mqtt.publish.submit') }}</el-button>
             </div>
           </el-form>
         </section>
@@ -303,14 +309,14 @@ onUnmounted(() => {
       <div class="mqtt-main">
         <section class="workspace-section chat-section">
           <div class="panel-title-row">
-            <div class="panel-title">消息记录</div>
+            <div class="panel-title">{{ t('demos.mqtt.messages.title') }}</div>
             <div class="chat-toolbar">
-              <el-button text :icon="Delete" @click="clearMessages">清空消息</el-button>
+              <el-button text :icon="Delete" @click="clearMessages">{{ t('demos.mqtt.messages.clear') }}</el-button>
             </div>
           </div>
           <el-divider />
-          <div ref="chatBox" class="chat-box" aria-label="消息记录">
-            <div v-if="!chatMessages.length" class="chat-empty">暂无消息</div>
+          <div ref="chatBox" class="chat-box" :aria-label="t('demos.mqtt.messages.title')">
+            <div v-if="!chatMessages.length" class="chat-empty">{{ t('demos.mqtt.messages.empty') }}</div>
             <div
               v-for="item in chatMessages"
               :key="item.id"
@@ -319,7 +325,7 @@ onUnmounted(() => {
             >
               <div class="chat-bubble">
                 <div class="chat-meta">
-                  <span>{{ item.direction === 'send' ? '发送' : '接收' }}</span>
+                  <span>{{ item.direction === 'send' ? t('demos.mqtt.messages.send') : t('demos.mqtt.messages.receive') }}</span>
                   <span>{{ formatTime(item.timestamp) }}</span>
                 </div>
                 <div class="chat-topic">
@@ -334,12 +340,12 @@ onUnmounted(() => {
         <div class="bottom-row">
           <section class="workspace-section subscribe-section">
             <div class="panel-title-row">
-              <div class="panel-title">订阅</div>
+              <div class="panel-title">{{ t('demos.mqtt.subscribe.title') }}</div>
             </div>
             <el-divider />
             <el-form label-position="top" class="subscribe-form">
               <div class="subscribe-fields">
-                <el-form-item label="Topic" class="subscribe-topic"><el-input v-model="subscribeTopic" placeholder="订阅 Topic" /></el-form-item>
+                <el-form-item label="Topic" class="subscribe-topic"><el-input v-model="subscribeTopic" :placeholder="t('demos.mqtt.subscribe.topicPlaceholder')" /></el-form-item>
                 <el-form-item label="QoS" class="subscribe-qos">
                   <el-select v-model="subscribeQos">
                     <el-option v-for="option in qosOptions" :key="option.value" :label="option.label" :value="option.value" />
@@ -347,20 +353,20 @@ onUnmounted(() => {
                 </el-form-item>
               </div>
               <div class="action-buttons">
-                <el-button type="primary" :disabled="!isConnected" @click="subscribe">订阅</el-button>
-                <el-button type="primary" plain :disabled="!isConnected" @click="unsubscribe">取消订阅</el-button>
+                <el-button type="primary" :disabled="!isConnected" @click="subscribe">{{ t('demos.mqtt.subscribe.subscribe') }}</el-button>
+                <el-button type="primary" plain :disabled="!isConnected" @click="unsubscribe">{{ t('demos.mqtt.subscribe.unsubscribe') }}</el-button>
               </div>
             </el-form>
           </section>
 
           <section class="workspace-section debug-section">
             <div class="panel-title-row">
-              <div class="panel-title">运行日志</div>
-              <el-button text :icon="Delete" @click="clearLog">清空日志</el-button>
+              <div class="panel-title">{{ t('demos.mqtt.log.title') }}</div>
+              <el-button text :icon="Delete" @click="clearLog">{{ t('demos.mqtt.log.clear') }}</el-button>
             </div>
             <el-divider />
             <div class="debug-box">
-              <div v-if="!log" class="empty-tip">连接、订阅、发布、接收日志</div>
+              <div v-if="!log" class="empty-tip">{{ t('demos.mqtt.log.empty') }}</div>
               <pre v-else class="debug-content">{{ log }}</pre>
             </div>
           </section>
@@ -566,7 +572,7 @@ onUnmounted(() => {
 
 .chat-empty {
   color: var(--el-text-color-placeholder);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 .chat-row {
@@ -583,7 +589,7 @@ onUnmounted(() => {
   border: 1px solid var(--app-border);
   border-radius: 8px;
   background: var(--el-fill-color-light);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 .chat-row--send .chat-bubble {
@@ -596,7 +602,7 @@ onUnmounted(() => {
   display: flex;
   gap: 8px;
   color: var(--el-text-color-secondary);
-  font-size: 12px;
+  font-size: calc(12px * var(--app-font-scale));
 }
 
 .chat-topic {
@@ -628,7 +634,7 @@ onUnmounted(() => {
   border-radius: 4px;
   background: var(--el-fill-color-blank);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
   line-height: 1.5;
 }
 
@@ -642,7 +648,7 @@ onUnmounted(() => {
 
 .empty-tip {
   color: var(--el-text-color-placeholder);
-  font-size: 13px;
+  font-size: calc(13px * var(--app-font-scale));
 }
 
 @media (max-width: 1100px) {

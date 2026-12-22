@@ -21,6 +21,9 @@ import {registerTcp} from './mod/tcp'
 import {registerMqtt} from './mod/mqtt'
 import {registerSqlite} from './mod/sqlite'
 import {registerWs} from './mod/ws'
+import {registerAutoStart} from './mod/autostart'
+import {registerNotification} from './mod/notification'
+import {registerConfirmOnExit} from './mod/confirmOnExit'
 import log, {getLogDirectory, getLogFilePath} from './utils/logger'
 import {closeLoadingWindow, createLoadingWindow} from './utils/loading'
 
@@ -204,6 +207,9 @@ async function createWindow() {
     registerMqtt(window)
     registerSqlite()
     registerWs(window)
+    registerAutoStart()
+    registerNotification(window)
+    registerConfirmOnExit(window)
 
     // =======================
     // 加载页面（开发 / 生产）

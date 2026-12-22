@@ -45,12 +45,16 @@ watch(
   () => {
     const titleKey = typeof route.meta.title === 'string' ? route.meta.title : ''
     document.title = titleKey ? t(titleKey) : ''
+    // 同步给读屏软件，否则会按错误语音朗读
+    document.documentElement.lang = locale.value
   },
   { immediate: true }
 )
 
 const handleMenuSelect = (routeName: string) => {
   void router.push({name: routeName})
+  // 点击当前页的菜单项不会触发路由变化，这里直接收起抽屉
+  navigationOpen.value = false
 }
 
 const notificationStore = useNotificationStore()
@@ -176,7 +180,32 @@ const formatMessageTime = (timestamp: number) =>
       </el-main>
 
       <el-footer class="app-footer">
-        <div class="app-footer__inner">electron-vite-vue demo ©2026 Created by autumn</div>
+        <div class="app-footer__inner">
+          <!-- 窄屏下侧栏是抽屉，没有底部按钮区，这里补上入口 -->
+          <div v-if="isCompact" class="app-footer__actions">
+            <el-button
+              text
+              :icon="Setting"
+              :aria-label="t('layout.settings')"
+              :title="t('layout.settings')"
+              @click="settingsVisible = true"
+            >
+              {{ t('layout.settings') }}
+            </el-button>
+            <el-button
+              text
+              :icon="navigationOpen ? Fold : Expand"
+              :aria-label="t(navigationOpen ? 'layout.collapseNav' : 'layout.expandNav')"
+              :title="t(navigationOpen ? 'layout.collapseNav' : 'layout.expandNav')"
+              aria-controls="app-navigation"
+              :aria-expanded="navigationOpen"
+              @click="navigationOpen = !navigationOpen"
+            >
+              {{ t(navigationOpen ? 'layout.collapseNav' : 'layout.expandNav') }}
+            </el-button>
+          </div>
+          <span>electron-vite-vue demo ©2026 Created by autumn</span>
+        </div>
       </el-footer>
     </el-container>
   </el-container>
@@ -396,9 +425,16 @@ const formatMessageTime = (timestamp: number) =>
 }
 
 .app-footer__inner {
+  align-items: center;
+  display: flex;
   font-size: calc(12px * var(--app-font-scale));
+  justify-content: center;
   padding: 7px 12px;
-  text-align: center;
+}
+
+.app-footer__actions {
+  display: flex;
+  flex: none;
 }
 
 .sidebar-backdrop {
@@ -431,8 +467,15 @@ const formatMessageTime = (timestamp: number) =>
     padding: 14px 16px;
   }
 
-  .app-footer {
-    display: none;
+  .app-footer__inner {
+    justify-content: space-between;
+    padding: 2px 8px 2px 4px;
+  }
+
+  .app-footer__inner > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 </style>

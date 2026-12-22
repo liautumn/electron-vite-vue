@@ -11,6 +11,9 @@ import { useSidebarStore } from './stores/sidebar'
 import { useNotificationStore } from './stores/notification'
 import {menuItems} from './menu/menu'
 import SettingsDialog from './components/SettingsDialog.vue'
+import {createLogger} from './utils/logger'
+
+const log = createLogger('app-shell')
 
 const themeStore = useThemeStore()
 const { resolvedTheme } = storeToRefs(themeStore)
@@ -39,6 +42,8 @@ const updateCompact = () => { isCompact.value = compactQuery.matches }
 
 onMounted(() => compactQuery.addEventListener('change', updateCompact))
 onUnmounted(() => compactQuery.removeEventListener('change', updateCompact))
+watch(isCompact, compact => { log.info('Layout mode changed', {compact}) })
+watch(navigationOpen, open => { if (isCompact.value) log.info('Navigation drawer toggled', {open}) })
 watch(() => route.fullPath, () => { navigationOpen.value = false })
 watch(
   [() => route.meta.title, locale],

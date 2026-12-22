@@ -6,6 +6,9 @@ import {unref} from 'vue' // 从 ref 中取值，避免 .value
 import {routes} from './routes' // 静态路由表
 import {useUserStore} from '../stores/user' // 权限与登录态来源
 import i18n from '../i18n'
+import {createLogger} from '../utils/logger'
+
+const log = createLogger('router')
 
 const router = createRouter({
     history: createWebHashHistory(), // 哈希路由，适配 file:// 或本地
@@ -31,13 +34,14 @@ router.beforeEach((to) => {
     const token = unref(userStore.token) // 当前 token
 
     if (requiresAuth && !token) { // 需要登录但无 token
+        log.warn('Route requires login, redirecting to home', {path: to.fullPath})
         return {name: 'home'}
     }
 
     if (requiredPermissions.length) { // 权限校验
         const allowed = requiredPermissions.every(code => userStore.hasPermission(code))
         if (!allowed) {
-            console.warn(`[router] no permission for route ${to.fullPath}`)
+            log.warn('Route permission denied, redirecting to home', {path: to.fullPath, requiredPermissions})
             return {name: 'home'}
         }
     }

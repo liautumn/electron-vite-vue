@@ -31,6 +31,7 @@ ipcMain.on('app:theme', (_event, preference: unknown) => {
     if (preference !== 'light' && preference !== 'dark' && preference !== 'system') return
     try {
         fs.writeFileSync(themeFile(), preference)
+        log.info('Theme preference saved', {preference})
     } catch (error) {
         log.warn('Failed to save theme preference', error)
     }
@@ -45,6 +46,7 @@ export const createLoadingWindow = (publicDir: string) => {
     if (loading && !loading.isDestroyed()) return
 
     const theme = readStoredTheme()
+    log.info('Loading window created', {theme})
     const {workArea} = screen.getPrimaryDisplay()
 
     const loadingWindow = new BrowserWindow({
@@ -77,6 +79,9 @@ export const createLoadingWindow = (publicDir: string) => {
 }
 
 export const closeLoadingWindow = () => {
-    if (loading && !loading.isDestroyed()) loading.close()
+    if (loading && !loading.isDestroyed()) {
+        loading.close()
+        log.info('Loading window closed')
+    }
     loading = null
 }

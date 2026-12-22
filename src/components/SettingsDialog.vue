@@ -61,11 +61,13 @@ const handleConfirmOnExitChange = async (enabled: string | number | boolean) => 
 }
 
 watch(visible, open => {
+  log.info('Settings dialog visibility changed', {open})
   if (open) {
     syncAutoStart()
     syncConfirmOnExit()
   }
 }, {immediate: true})
+watch(activeTab, tab => { log.info('Settings tab changed', {tab}) })
 
 const notificationStore = useNotificationStore()
 const {enabled: notifications} = storeToRefs(notificationStore)

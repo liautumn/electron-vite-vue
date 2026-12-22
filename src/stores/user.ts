@@ -1,5 +1,8 @@
 import {defineStore} from 'pinia'
 import {ref, computed} from 'vue'
+import {createLogger} from '../utils/logger'
+
+const log = createLogger('user')
 
 const DEFAULT_PERMISSIONS = [
     // 默认授予基础页面的权限，可根据业务登录后覆盖
@@ -32,14 +35,18 @@ export const useUserStore = defineStore(
 
         function setName(newName: string) {
             name.value = newName
+            log.info('User name changed')
         }
 
         function setToken(newToken: string) {
             token.value = newToken
+            // 不记录 token 明文，只记录登录态是否变化
+            log.info('Login token changed', {loggedIn: Boolean(newToken)})
         }
 
         function setPermissions(list: string[]) {
             permissions.value = list
+            log.info('Permissions updated', {count: list.length})
         }
 
         function refreshPermissions() {
@@ -56,6 +63,7 @@ export const useUserStore = defineStore(
             name.value = ''
             token.value = ''
             permissions.value = []
+            log.info('User cleared')
         }
 
         return {

@@ -182,24 +182,24 @@ npm run build:test
 打包产物输出到：
 
 ```text
-release/${os}-${arch}-release/${version}
+release/${version}/${os}
 ```
 
-按目标系统、CPU 架构和版本分别存放，例如：
+按版本和目标系统分别存放，例如：
 
 ```text
-release/linux-x64-release/1.0.0/
-release/win-x64-release/1.0.0/
-release/mac-arm64-release/1.0.0/
+release/1.0.0/mac/
+release/1.0.0/win/
+release/1.0.0/linux/
 ```
 
-electron-builder 使用 `x64` 表示 Docker 中的 `amd64` 架构。
+同一系统下 `x64` 和 `arm64` 的安装包在同一个目录中，文件名以 `-x64` / `-arm64` 区分。
 
 当前配置支持：
 
-- macOS：`dmg`
-- Windows：`nsis`、`portable`（x64）
-- Linux：`AppImage`、`deb`、`rpm`
+- macOS：`dmg`、`zip`（x64、arm64）
+- Windows：`nsis`、`portable`（x64、arm64）
+- Linux：`AppImage`、`deb`、`rpm`（x64、arm64）
 
 因为项目包含原生依赖，打包前建议先执行：
 
@@ -207,6 +207,7 @@ electron-builder 使用 `x64` 表示 Docker 中的 `amd64` 架构。
 npm run rebuild:native
 ```
 
+发布新版本见 [docs/upload-release.md](docs/upload-release.md)。
 ## 常见问题
 
 ### 启动时报原生模块版本不匹配

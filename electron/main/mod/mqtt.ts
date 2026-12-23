@@ -1,3 +1,4 @@
+// MQTT：管理 MQTT 连接的建立、订阅、发布与断开，并把消息和连接事件推给渲染进程
 import {BrowserWindow, ipcMain} from 'electron'
 import {connect, type IClientOptions, type MqttClient} from 'mqtt'
 import {createLogger} from '../utils/logger'

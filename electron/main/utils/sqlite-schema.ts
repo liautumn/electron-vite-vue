@@ -1,3 +1,4 @@
+// 数据库表结构：首次打开数据库时建表
 import type Database from 'better-sqlite3'
 
 const SCHEMA_SQL_LIST = [
@@ -18,4 +19,3 @@ export const initializeSqliteSchema = (sqlite: Database.Database) => {
     sqlite.exec(sql)
   }
 }
-

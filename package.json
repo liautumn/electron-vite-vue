@@ -1,6 +1,6 @@
 {
   "name": "autumn-electron",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "main": "dist-electron/main/index.js",
   "description": "Really simple Electron + Vue + Vite boilerplate.",
   "author": "autumn <16638808906@163.com>",
@@ -44,6 +44,7 @@
   "dependencies": {
     "better-sqlite3": "^13.2.0",
     "electron-log": "^5.4.3",
+    "electron-updater": "^6.8.11",
     "mqtt": "^5.15.1",
     "serialport": "^13.0.0"
   },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {storeToRefs} from 'pinia'
 import {ElMessage, ElMessageBox, type UploadUserFile} from 'element-plus'
@@ -44,55 +44,224 @@ const themeOptions = computed<{label: string; value: ThemePreference}[]>(() => [
   {label: t('settings.themeOptions.dark'), value: 'dark'},
 ])
 
-const autoStart = ref(false)
-const syncAutoStart = async () => {
-  autoStart.value = await window.autoStart.isEnabled()
-}
-const handleAutoStartChange = async (enabled: string | number | boolean) => {
-  autoStart.value = await window.autoStart.setEnabled(Boolean(enabled))
-}
-
-const confirmOnExit = ref(true)
-const syncConfirmOnExit = async () => {
-  confirmOnExit.value = await window.confirmOnExit.isEnabled()
-}
-const handleConfirmOnExitChange = async (enabled: string | number | boolean) => {
-  confirmOnExit.value = await window.confirmOnExit.setEnabled(Boolean(enabled))
-}
-
-watch(visible, open => {
-  log.info('Settings dialog visibility changed', {open})
-  if (open) {
-    syncAutoStart()
-    syncConfirmOnExit()
-  }
-}, {immediate: true})
 watch(activeTab, tab => { log.info('Settings tab changed', {tab}) })
 
 const notificationStore = useNotificationStore()
 const {enabled: notifications} = storeToRefs(notificationStore)
 
 const appVersion = pkg.version
-const changelog = [
-  {
-    version: appVersion,
-    date: '2026-12-22',
-    items: [
-      '新增设置中心，支持强调色、文字大小、开机自启等个性化配置',
-      '侧边栏菜单支持图标展示与收缩状态记忆',
-      '新增关于页面，提供版本信息、自动更新与反馈入口',
-    ],
-  },
-]
+const officialUrl = String(import.meta.env.VITE_OFFICIAL_URL ?? '').trim()
+
+type UpdaterState = Awaited<ReturnType<typeof window.updater.getState>>
+type UpdaterRelease = Awaited<ReturnType<typeof window.updater.getChangelog>>[number]
+type UpdateInterval = Awaited<ReturnType<typeof window.updater.getSettings>>['updateInterval']
+
+const updaterState = ref<UpdaterState | null>(null)
+const changelog = ref<UpdaterRelease[]>([])
+const changelogLoading = ref(false)
 const autoUpdate = ref(true)
-const updateInterval = ref('6h')
-const updateIntervalOptions = computed(() => [
+const updateInterval = ref<UpdateInterval>('6h')
+const updateIntervalOptions = computed<{label: string; value: UpdateInterval}[]>(() => [
   {label: t('settings.about.intervals.m30'), value: '30m'},
   {label: t('settings.about.intervals.h1'), value: '1h'},
   {label: t('settings.about.intervals.h6'), value: '6h'},
   {label: t('settings.about.intervals.h24'), value: '24h'},
 ])
-const officialUrl = 'https://github.com/liautumn/electron-vite-vue'
+
+const platformLabel = computed(() => {
+  const platform = updaterState.value?.platform
+  if (platform === 'darwin') return 'macOS'
+  if (platform === 'win32') return 'Windows'
+  if (platform === 'linux') return 'Linux'
+  return platform ?? ''
+})
+
+const now = ref(Date.now())
+let countdownTimer: number | undefined
+const stopCountdown = () => {
+  if (countdownTimer !== undefined) {
+    clearInterval(countdownTimer)
+    countdownTimer = undefined
+  }
+}
+const startCountdown = () => {
+  stopCountdown()
+  now.value = Date.now()
+  countdownTimer = window.setInterval(() => { now.value = Date.now() }, 1000)
+}
+const remainingSeconds = computed(() => {
+  const restartAt = updaterState.value?.restartAt
+  if (!restartAt) return 0
+  return Math.max(0, Math.ceil((restartAt - now.value) / 1000))
+})
+
+const statusText = computed(() => {
+  const current = updaterState.value
+  if (!current || current.phase === 'idle') return ''
+  switch (current.phase) {
+    case 'checking':
+      return t('settings.about.status.checking')
+    case 'available':
+      return t('settings.about.status.available', {version: current.latestVersion ?? ''})
+    case 'downloading':
+      return t('settings.about.status.downloading', {
+        version: current.latestVersion ?? '',
+        percent: Math.round(current.percent ?? 0),
+      })
+    case 'downloaded':
+      return t('settings.about.status.downloaded', {
+        version: current.latestVersion ?? '',
+        seconds: remainingSeconds.value,
+      })
+    case 'restarting':
+      return t('settings.about.status.restarting')
+    case 'up-to-date':
+      return t('settings.about.status.upToDate')
+    case 'error':
+      return t('settings.about.status.error', {message: current.error ?? ''})
+    default:
+      return ''
+  }
+})
+
+const isUpdateBusy = computed(() => {
+  const phase = updaterState.value?.phase
+  return phase === 'checking' || phase === 'available' || phase === 'downloading'
+    || phase === 'downloaded' || phase === 'restarting'
+})
+
+const isDownloading = computed(() => updaterState.value?.phase === 'downloading')
+const downloadPercent = computed(() => Math.min(100, Math.max(0, Math.round(updaterState.value?.percent ?? 0))))
+
+let disposeUpdaterState: (() => void) | undefined
+let disposeNotificationAction: (() => void) | undefined
+
+const loadChangelog = async () => {
+  changelogLoading.value = true
+  try {
+    changelog.value = await window.updater.getChangelog()
+    log.info('Changelog loaded', {count: changelog.value.length})
+  } catch (error) {
+    log.warn('Failed to load changelog', error)
+    changelog.value = []
+  } finally {
+    changelogLoading.value = false
+  }
+}
+
+const syncUpdater = async () => {
+  try {
+    const [savedSettings, currentState] = await Promise.all([
+      window.updater.getSettings(),
+      window.updater.getState(),
+    ])
+    autoUpdate.value = savedSettings.autoUpdate
+    updateInterval.value = savedSettings.updateInterval
+    updaterState.value = currentState
+    log.info('Updater state synced', {phase: currentState.phase, savedSettings})
+    void loadChangelog()
+  } catch (error) {
+    log.error('Failed to sync updater state', error)
+  }
+}
+
+const saveUpdaterSettings = async () => {
+  try {
+    const saved = await window.updater.setSettings({
+      autoUpdate: autoUpdate.value,
+      updateInterval: updateInterval.value,
+    })
+    autoUpdate.value = saved.autoUpdate
+    updateInterval.value = saved.updateInterval
+    log.info('Updater settings saved', saved)
+  } catch (error) {
+    log.error('Failed to save updater settings', error)
+  }
+}
+
+const handleAutoUpdateChange = (enabled: string | number | boolean) => {
+  autoUpdate.value = Boolean(enabled)
+  log.info('Auto update setting changed', {enabled: autoUpdate.value})
+  void saveUpdaterSettings()
+}
+
+const handleUpdateIntervalChange = (value: string | number | boolean) => {
+  updateInterval.value = value as UpdateInterval
+  log.info('Update interval setting changed', {interval: updateInterval.value})
+  void saveUpdaterSettings()
+}
+
+const handleCheckUpdate = async () => {
+  log.info('Manual update check triggered')
+  try {
+    const result = await window.updater.check()
+    log.info('Manual update check finished', {phase: result.phase, latestVersion: result.latestVersion})
+    if (result.phase === 'up-to-date') {
+      ElMessage.success(t('settings.about.messages.upToDate'))
+    } else if (result.phase === 'error') {
+      ElMessage.error(t('settings.about.messages.checkFailed'))
+    } else if (result.latestVersion) {
+      ElMessage.success(t('settings.about.messages.updateFound', {version: result.latestVersion}))
+    }
+  } catch (error) {
+    log.error('Manual update check failed', error)
+    ElMessage.error(t('settings.about.messages.checkFailed'))
+  }
+}
+
+watch(() => updaterState.value?.phase, phase => {
+  if (phase === 'downloaded') startCountdown()
+  else stopCountdown()
+})
+
+// 更新下载完成后发系统通知（按当前界面语言），点击通知可立即重启更新
+const UPDATE_NOTIFICATION_ACTION = 'install-update'
+watch(() => updaterState.value?.phase, async phase => {
+  if (phase !== 'downloaded') return
+  const version = updaterState.value?.latestVersion ?? ''
+  try {
+    const shown = await window.notification.show({
+      title: t('settings.about.notification.title', {version}),
+      body: t('settings.about.notification.body', {seconds: remainingSeconds.value}),
+      action: UPDATE_NOTIFICATION_ACTION,
+    })
+    log.info('Update downloaded notification requested', {shown, version})
+  } catch (error) {
+    log.warn('Failed to request update downloaded notification', error)
+  }
+})
+
+watch(visible, open => {
+  log.info('Settings dialog visibility changed', {open})
+  if (open) {
+    syncUpdater()
+  }
+}, {immediate: true})
+
+onMounted(() => {
+  disposeUpdaterState = window.updater.onState(next => {
+    log.info('Updater state changed', {phase: next.phase, latestVersion: next.latestVersion, percent: next.percent})
+    updaterState.value = next
+  })
+  disposeNotificationAction = window.notification.onAction(action => {
+    log.info('Notification action received', {action})
+    if (action === UPDATE_NOTIFICATION_ACTION) void window.updater.install()
+  })
+})
+
+onUnmounted(() => {
+  disposeUpdaterState?.()
+  disposeNotificationAction?.()
+  stopCountdown()
+})
+
+const feedbackVisible = ref(false)
+const feedbackText = ref('')
+const feedbackFiles = ref<UploadUserFile[]>([])
+const openFeedback = () => {
+  feedbackVisible.value = true
+  log.info('Feedback dialog opened')
+}
 
 const resetDefaults = async () => {
   try {
@@ -111,15 +280,10 @@ const resetDefaults = async () => {
   notificationStore.enabled = true
   autoUpdate.value = true
   updateInterval.value = '6h'
-  autoStart.value = await window.autoStart.setEnabled(false)
-  confirmOnExit.value = await window.confirmOnExit.setEnabled(true)
+  await window.updater.setSettings({autoUpdate: true, updateInterval: '6h'})
   log.info('Settings reset to defaults')
   ElMessage.success(t('settings.resetSuccess'))
 }
-
-const feedbackVisible = ref(false)
-const feedbackText = ref('')
-const feedbackFiles = ref<UploadUserFile[]>([])
 </script>
 
 <template>
@@ -206,16 +370,8 @@ const feedbackFiles = ref<UploadUserFile[]>([])
             </div>
           </div>
           <div class="setting-row">
-            <span class="setting-label">{{ t('settings.autoStart') }}</span>
-            <el-switch v-model="autoStart" :aria-label="t('settings.autoStart')" @change="handleAutoStartChange" />
-          </div>
-          <div class="setting-row">
             <span class="setting-label">{{ t('settings.notification') }}</span>
             <el-switch v-model="notifications" :aria-label="t('settings.notification')" />
-          </div>
-          <div class="setting-row">
-            <span class="setting-label">{{ t('settings.confirmOnExit') }}</span>
-            <el-switch v-model="confirmOnExit" :aria-label="t('settings.confirmOnExit')" @change="handleConfirmOnExitChange" />
           </div>
           <div class="settings-reset">
             <el-button :icon="RefreshLeft" @click="resetDefaults">{{ t('settings.reset') }}</el-button>
@@ -234,38 +390,76 @@ const feedbackFiles = ref<UploadUserFile[]>([])
             <el-image src="./logo.png" class="about-logo" />
             <div class="about-meta">
               <strong>Electron Vite</strong>
-              <span>{{ t('settings.about.version', {version: appVersion}) }}</span>
+              <span>
+                {{ t('settings.about.version', {version: appVersion}) }}
+                <template v-if="updaterState"> · {{ platformLabel }} {{ updaterState.arch }}</template>
+              </span>
             </div>
-            <el-button type="primary" plain :icon="Refresh">{{ t('settings.about.checkUpdate') }}</el-button>
+            <el-button
+              type="primary"
+              plain
+              :icon="Refresh"
+              :loading="updaterState?.phase === 'checking'"
+              :disabled="isUpdateBusy"
+              @click="handleCheckUpdate"
+            >
+              {{ t('settings.about.checkUpdate') }}
+            </el-button>
+          </div>
+
+          <div
+            v-if="statusText"
+            class="update-status"
+            :class="{'is-error': updaterState?.phase === 'error'}"
+            role="status"
+          >
+            <span class="update-status__text">{{ statusText }}</span>
+            <el-progress
+              v-if="isDownloading"
+              :percentage="downloadPercent"
+              :stroke-width="6"
+              :show-text="false"
+              class="update-progress"
+            />
           </div>
 
           <section class="about-section">
             <h4 class="about-section__title">{{ t('settings.about.changelog') }}</h4>
             <el-scrollbar max-height="200px">
-              <div class="changelog-list">
+              <div v-if="changelogLoading" class="changelog-empty">{{ t('settings.about.changelogLoading') }}</div>
+              <div v-else-if="changelog.length" class="changelog-list">
                 <div v-for="release in changelog" :key="release.version" class="changelog">
                   <div class="changelog__head">
                     <strong>v{{ release.version }}</strong>
                     <span>{{ release.date }}</span>
                   </div>
-                  <ul>
-                    <li v-for="item in release.items" :key="item">{{ item }}</li>
+                  <ul v-if="release.items.length">
+                    <li v-for="(item, index) in release.items" :key="`${release.version}-${index}`">{{ item }}</li>
                   </ul>
                 </div>
               </div>
+              <div v-else class="changelog-empty">{{ t('settings.about.changelogEmpty') }}</div>
             </el-scrollbar>
           </section>
 
           <section class="about-section">
             <div class="setting-row">
               <span class="setting-label">{{ t('settings.about.autoUpdate') }}</span>
-              <el-switch v-model="autoUpdate" :aria-label="t('settings.about.autoUpdate')" />
+              <el-switch
+                v-model="autoUpdate"
+                :aria-label="t('settings.about.autoUpdate')"
+                @change="handleAutoUpdateChange"
+              />
             </div>
             <div class="setting-row">
               <span class="setting-label">{{ t('settings.about.updateInterval') }}</span>
-              <el-segmented v-model="updateInterval" :options="updateIntervalOptions" />
+              <el-segmented
+                v-model="updateInterval"
+                :options="updateIntervalOptions"
+                @change="handleUpdateIntervalChange"
+              />
             </div>
-            <div class="setting-row">
+            <div v-if="officialUrl" class="setting-row">
               <span class="setting-label">{{ t('settings.about.officialUrl') }}</span>
               <el-link type="primary" :href="officialUrl" target="_blank" class="official-link">
                 <el-icon><Link /></el-icon>{{ officialUrl }}
@@ -279,7 +473,7 @@ const feedbackFiles = ref<UploadUserFile[]>([])
                 <span class="setting-label">{{ t('settings.about.feedback.title') }}</span>
                 <p class="setting-desc">{{ t('settings.about.feedback.description') }}</p>
               </div>
-              <el-button type="primary" plain :icon="Promotion" @click="feedbackVisible = true">{{ t('settings.about.feedback.submit') }}</el-button>
+              <el-button type="primary" plain :icon="Promotion" @click="openFeedback">{{ t('settings.about.feedback.submit') }}</el-button>
             </div>
           </section>
 
@@ -424,6 +618,11 @@ const feedbackFiles = ref<UploadUserFile[]>([])
   gap: 12px;
 }
 
+.accent-swatch,
+.accent-custom-picker {
+  --swatch-color: transparent;
+}
+
 .accent-swatch {
   background: var(--swatch-color);
   border: 0;
@@ -545,6 +744,35 @@ const feedbackFiles = ref<UploadUserFile[]>([])
   font-size: calc(14px * var(--app-font-scale));
   font-weight: 600;
   margin: 0 0 8px;
+}
+
+.update-status {
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px;
+}
+
+.update-status__text {
+  color: var(--el-text-color-regular);
+  font-size: calc(13px * var(--app-font-scale));
+}
+
+.update-status.is-error .update-status__text {
+  color: var(--el-color-danger);
+}
+
+.update-progress {
+  width: 100%;
+}
+
+.changelog-empty {
+  color: var(--el-text-color-secondary);
+  font-size: calc(13px * var(--app-font-scale));
+  padding: 12px 16px;
 }
 
 .feedback-form {

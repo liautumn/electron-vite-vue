@@ -1,3 +1,4 @@
+// 本地数据库：打开 userData 下的 SQLite 文件，执行 SQL 并返回结果
 import { app, ipcMain } from 'electron'
 import Database from 'better-sqlite3'
 import { existsSync, mkdirSync } from 'node:fs'

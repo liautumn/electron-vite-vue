@@ -1,3 +1,4 @@
+// TCP：按会话管理 TCP 连接的建立、收发与关闭，收到的数据和连接事件推给渲染进程
 import { BrowserWindow, ipcMain } from 'electron'
 import net, { Socket } from 'node:net'
 import {createLogger} from '../utils/logger'

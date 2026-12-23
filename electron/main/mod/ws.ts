@@ -1,3 +1,4 @@
+// WebSocket：管理 WebSocket 连接的建立、收发与关闭，消息和连接事件推给渲染进程
 import {BrowserWindow, ipcMain} from 'electron'
 import {createLogger} from '../utils/logger'
 import type {WsConnectOptions} from '../../preload/mod/ws'

@@ -1,7 +1,7 @@
 // @see https://www.electron.build/configuration/configuration
 {
   "$schema": "./node_modules/app-builder-lib/scheme.json",
-  "appId": "88888888",
+  "appId": "com.liautumn.autumn-electron",
   "asar": true,
   "electronLanguages": [
     "en",
@@ -9,16 +9,30 @@
   ],
   "productName": "Autumn Electron",
   "directories": {
-    "output": "release/${os}-${arch}-release/${version}"
+    "output": "release/${version}/${os}"
   },
   "files": [
     "dist",
     "dist-electron"
   ],
+  // publish 不写死仓库地址：electron-builder 会从 git remote origin 自动识别 GitHub 仓库并生成 app-update.yml / latest-mac.yml
   "mac": {
     "icon": "public/icons/mac/icon.icns",
     "target": [
-      "dmg"
+      {
+        "target": "dmg",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      },
+      {
+        "target": "zip",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      }
     ],
     "artifactName": "${productName}-Mac-${version}-${arch}-Installer.${ext}"
   },
@@ -28,13 +42,15 @@
       {
         "target": "nsis",
         "arch": [
-          "x64"
+          "x64",
+          "arm64"
         ]
       },
       {
         "target": "portable",
         "arch": [
-          "x64"
+          "x64",
+          "arm64"
         ]
       }
     ],
@@ -53,9 +69,27 @@
     "icon": "public/icons/png",
     "compression": "maximum",
     "target": [
-      "AppImage",
-      "deb",
-      "rpm"
+      {
+        "target": "AppImage",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      },
+      {
+        "target": "deb",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      },
+      {
+        "target": "rpm",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      }
     ],
     "artifactName": "${productName}-Linux-${version}-${arch}.${ext}"
   },

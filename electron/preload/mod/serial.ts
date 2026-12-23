@@ -1,3 +1,4 @@
+// 串口（渲染进程侧）：定义串口参数和事件类型，并向界面暴露串口接口和按会话过滤的事件订阅
 import { contextBridge, ipcRenderer } from 'electron'
 import type { SerialPort } from 'serialport'
 

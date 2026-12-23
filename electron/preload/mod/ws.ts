@@ -1,3 +1,4 @@
+// WebSocket（渲染进程侧）：定义连接参数和事件类型，并向界面暴露 WebSocket 接口和事件订阅
 import { contextBridge, ipcRenderer } from 'electron'
 
 export interface WsConnectOptions {

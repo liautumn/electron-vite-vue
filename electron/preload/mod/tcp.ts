@@ -1,3 +1,4 @@
+// TCP（渲染进程侧）：定义连接参数和事件类型，并向界面暴露 TCP 接口和按会话过滤的事件订阅
 import { contextBridge, ipcRenderer } from 'electron'
 
 export type TcpSessionId = number

@@ -1,3 +1,4 @@
+// 数据库（渲染进程侧）：定义 SQL 执行的请求和结果类型，并向界面暴露执行接口
 import { contextBridge, ipcRenderer } from 'electron'
 
 export type SqliteBindValue = string | number | boolean | null | Uint8Array

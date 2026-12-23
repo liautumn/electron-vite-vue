@@ -1,3 +1,4 @@
+// 日志：基于 electron-log，按模块创建带作用域的日志，并写入 userData/logs/YYYY-MM-DD.log
 import {app} from 'electron'
 import log from 'electron-log'
 import path from 'node:path'

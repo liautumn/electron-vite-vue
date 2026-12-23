@@ -70,9 +70,7 @@ const en = {
     accentColorLabel: 'Accent color {color}',
     customAccent: 'Custom accent color',
     fontSize: 'Font Size',
-    autoStart: 'Launch at Login',
     notification: 'Desktop Notifications',
-    confirmOnExit: 'Confirm on Exit',
     reset: 'Restore Defaults',
     resetConfirmTitle: 'Restore Defaults',
     resetConfirmMessage: 'Are you sure you want to restore all settings to their defaults?',
@@ -82,6 +80,8 @@ const en = {
       version: 'Version v{version}',
       checkUpdate: 'Check for Updates',
       changelog: "What's New",
+      changelogLoading: 'Loading release notes…',
+      changelogEmpty: 'No release notes yet',
       autoUpdate: 'Auto Update',
       updateInterval: 'Update Check Interval',
       intervals: {
@@ -91,6 +91,24 @@ const en = {
         h24: '24 hours'
       },
       officialUrl: 'Official Website',
+      status: {
+        checking: 'Checking for updates…',
+        available: 'New version v{version} found, preparing download…',
+        downloading: 'Downloading v{version} ({percent}%)',
+        downloaded: 'v{version} downloaded. Restarting to update in {seconds}s',
+        restarting: 'Restarting to finish updating…',
+        upToDate: 'You are up to date',
+        error: 'Update failed: {message}'
+      },
+      messages: {
+        upToDate: 'You are up to date',
+        updateFound: 'New version v{version} found, downloading',
+        checkFailed: 'Failed to check for updates'
+      },
+      notification: {
+        title: 'New version v{version} available',
+        body: 'Update downloaded. Restarting to update in {seconds}s'
+      },
       feedback: {
         title: 'Feedback',
         description: 'Describe the issue or suggestion you have; images can be pasted',

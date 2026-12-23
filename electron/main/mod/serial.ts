@@ -1,3 +1,4 @@
+// 串口：按会话管理串口的打开、读写与关闭，收到的数据和错误推给渲染进程
 import { readFileSync } from 'node:fs'
 import { SerialPort } from 'serialport'
 import { BrowserWindow, ipcMain } from 'electron'

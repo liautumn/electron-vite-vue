@@ -1,3 +1,4 @@
+// MQTT（渲染进程侧）：定义连接 / 订阅 / 发布的类型，并向界面暴露 MQTT 接口和事件订阅
 import {contextBridge, ipcRenderer} from 'electron'
 import type {IpcRendererEvent} from 'electron'
 

@@ -70,9 +70,7 @@ const zh = {
     accentColorLabel: '强调色 {color}',
     customAccent: '自定义强调色',
     fontSize: '文字大小',
-    autoStart: '开机自启',
     notification: '桌面通知',
-    confirmOnExit: '退出前询问',
     reset: '恢复默认设置',
     resetConfirmTitle: '恢复默认设置',
     resetConfirmMessage: '确定要将设置恢复为默认值吗？',
@@ -82,6 +80,8 @@ const zh = {
       version: '版本 v{version}',
       checkUpdate: '检查更新',
       changelog: '更新内容',
+      changelogLoading: '正在加载更新日志…',
+      changelogEmpty: '暂无更新日志',
       autoUpdate: '自动更新',
       updateInterval: '检查更新间隔',
       intervals: {
@@ -91,6 +91,24 @@ const zh = {
         h24: '24 小时'
       },
       officialUrl: '官方地址',
+      status: {
+        checking: '正在检查更新…',
+        available: '发现新版本 v{version}，准备下载…',
+        downloading: '正在下载新版本 v{version}（{percent}%）',
+        downloaded: '新版本 v{version} 已下载完成，将在 {seconds} 秒后自动重启更新',
+        restarting: '正在重启以完成更新…',
+        upToDate: '已是最新版本',
+        error: '更新失败：{message}'
+      },
+      messages: {
+        upToDate: '已是最新版本',
+        updateFound: '发现新版本 v{version}，开始下载',
+        checkFailed: '检查更新失败'
+      },
+      notification: {
+        title: '发现新版本 v{version}',
+        body: '更新已下载完成，将在 {seconds} 秒后自动重启更新'
+      },
       feedback: {
         title: '问题反馈',
         description: '描述你遇到的问题或建议，支持粘贴图片',

@@ -44,6 +44,10 @@ const themeOptions = computed<{label: string; value: ThemePreference}[]>(() => [
   {label: t('settings.themeOptions.dark'), value: 'dark'},
 ])
 
+const handleTabSelect = (index: string) => {
+  activeTab.value = index
+}
+
 watch(activeTab, tab => { log.info('Settings tab changed', {tab}) })
 
 const notificationStore = useNotificationStore()
@@ -234,6 +238,7 @@ watch(() => updaterState.value?.phase, async phase => {
 watch(visible, open => {
   log.info('Settings dialog visibility changed', {open})
   if (open) {
+    activeTab.value = 'general'
     syncUpdater()
   }
 }, {immediate: true})
@@ -294,14 +299,19 @@ const resetDefaults = async () => {
     align-center
     append-to-body
   >
-    <el-tabs v-model="activeTab" tab-position="left" class="settings-tabs">
-      <el-tab-pane name="general">
-        <template #label>
-          <span class="settings-tab-label">
-            <el-icon><Setting /></el-icon>{{ t('settings.tabs.general') }}
-          </span>
-        </template>
-        <div class="settings-pane">
+    <div class="settings-layout">
+      <el-menu :default-active="activeTab" class="settings-menu" @select="handleTabSelect">
+        <el-menu-item index="general">
+          <el-icon><Setting /></el-icon>
+          <template #title>{{ t('settings.tabs.general') }}</template>
+        </el-menu-item>
+        <el-menu-item index="about">
+          <el-icon><InfoFilled /></el-icon>
+          <template #title>{{ t('settings.tabs.about') }}</template>
+        </el-menu-item>
+      </el-menu>
+      <div class="settings-content">
+        <div v-show="activeTab === 'general'" class="settings-pane">
           <h4 class="setting-group-title">{{ t('settings.appearance') }}</h4>
           <div class="setting-row">
             <span class="setting-label">{{ t('settings.language') }}</span>
@@ -377,15 +387,7 @@ const resetDefaults = async () => {
             <el-button :icon="RefreshLeft" @click="resetDefaults">{{ t('settings.reset') }}</el-button>
           </div>
         </div>
-      </el-tab-pane>
-
-      <el-tab-pane name="about">
-        <template #label>
-          <span class="settings-tab-label">
-            <el-icon><InfoFilled /></el-icon>{{ t('settings.tabs.about') }}
-          </span>
-        </template>
-        <div class="settings-pane settings-pane--about">
+        <div v-show="activeTab === 'about'" class="settings-pane settings-pane--about">
           <div class="about-header">
             <el-image src="./logo.png" class="about-logo" />
             <div class="about-meta">
@@ -514,39 +516,42 @@ const resetDefaults = async () => {
             </template>
           </el-dialog>
         </div>
-      </el-tab-pane>
-    </el-tabs>
+      </div>
+    </div>
   </el-dialog>
 </template>
 
 <style scoped>
-.settings-tabs {
+.settings-layout {
+  display: flex;
+  gap: 20px;
   height: 560px;
   max-height: calc(100vh - 200px);
 }
 
-.settings-tabs :deep(.el-tabs__header.is-left) {
-  margin-right: 20px;
-  min-width: 112px;
+.settings-menu {
+  background: transparent;
+  border-right: 1px solid var(--el-border-color-light);
+  flex: none;
+  padding: 0 8px 0 0;
+  width: 112px;
 }
 
-.settings-tabs :deep(.el-tabs__item.is-left) {
+.settings-menu :deep(.el-menu-item) {
   height: 38px;
-  justify-content: center;
-  padding: 0 8px;
-  text-align: center;
+  line-height: 38px;
 }
 
-.settings-tabs :deep(.el-tabs__content) {
+.settings-menu :deep(.el-menu-item.is-active) {
+  background: var(--el-color-primary-light-9);
+  border-radius: 4px;
+}
+
+.settings-content {
+  flex: 1;
   min-width: 0;
   overflow-y: auto;
   padding: 0 6px 0 4px;
-}
-
-.settings-tab-label {
-  align-items: center;
-  display: inline-flex;
-  gap: 8px;
 }
 
 .settings-pane {

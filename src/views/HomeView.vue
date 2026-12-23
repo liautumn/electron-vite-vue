@@ -2,7 +2,7 @@
 import {onUnmounted, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {ElMessage} from 'element-plus'
-import {Bell, Brush, ChatDotRound, Coin, Connection, Document, Guide} from '@element-plus/icons-vue'
+import {Bell, Coin, Connection, Document, Guide, Refresh, Setting} from '@element-plus/icons-vue'
 import {useNotificationStore} from '../stores/notification'
 
 defineOptions({ name: 'home' })
@@ -36,8 +36,8 @@ const stats = [
 
 const features = [
   {icon: Guide, titleKey: 'home.features.routing.title', descriptionKey: 'home.features.routing.description'},
-  {icon: ChatDotRound, titleKey: 'home.features.i18n.title', descriptionKey: 'home.features.i18n.description'},
-  {icon: Brush, titleKey: 'home.features.theme.title', descriptionKey: 'home.features.theme.description'},
+  {icon: Setting, titleKey: 'home.features.settings.title', descriptionKey: 'home.features.settings.description'},
+  {icon: Refresh, titleKey: 'home.features.updater.title', descriptionKey: 'home.features.updater.description'},
   {icon: Document, titleKey: 'home.features.logging.title', descriptionKey: 'home.features.logging.description'},
   {icon: Connection, titleKey: 'home.features.device.title', descriptionKey: 'home.features.device.description'},
   {icon: Coin, titleKey: 'home.features.storage.title', descriptionKey: 'home.features.storage.description'},

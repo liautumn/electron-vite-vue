@@ -35,7 +35,7 @@ const zh = {
   },
   home: {
     title: 'Electron + Vite + Vue',
-    description: '开箱即用的 Electron + Vite + Vue 3 桌面应用模板，内置路由、国际化、主题切换与设备通信示例。',
+    description: '基于 Electron + Vite + Vue 3 + Element Plus 的桌面应用模板，内置路由、设置中心、自动更新与设备通信示例。',
     testMessage: '发送测试消息',
     stats: {
       electron: 'Electron 版本',
@@ -45,8 +45,8 @@ const zh = {
     },
     features: {
       routing: {title: '路由管理', description: 'vue-router 已集成，支持嵌套路由与权限元信息'},
-      i18n: {title: '国际化', description: 'vue-i18n 驱动，中英文实时切换'},
-      theme: {title: '主题切换', description: '跟随系统 / 浅色 / 暗黑三种模式'},
+      settings: {title: '设置中心', description: '语言、主题、强调色、字号与桌面通知集中配置'},
+      updater: {title: '自动更新', description: '应用内检查更新、查看更新日志，下载完成后重启安装'},
       logging: {title: '日志记录', description: 'electron-log 统一封装，按日期写入文件'},
       device: {title: '设备通信', description: '串口、TCP、WebSocket、MQTT 调试示例'},
       storage: {title: '本地存储', description: 'better-sqlite3 数据读写演示'}

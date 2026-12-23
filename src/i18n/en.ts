@@ -35,7 +35,7 @@ const en = {
   },
   home: {
     title: 'Electron + Vite + Vue',
-    description: 'A ready-to-use Electron + Vite + Vue 3 desktop template with routing, i18n, theming, and device communication demos.',
+    description: 'A ready-to-use Electron + Vite + Vue 3 + Element Plus desktop template with routing, a settings center, auto update, and device communication demos.',
     testMessage: 'Send Test Message',
     stats: {
       electron: 'Electron Version',
@@ -45,8 +45,8 @@ const en = {
     },
     features: {
       routing: {title: 'Routing', description: 'vue-router integrated, with nested routes and permission metadata'},
-      i18n: {title: 'Internationalization', description: 'Powered by vue-i18n, switch between Chinese and English instantly'},
-      theme: {title: 'Theme Switching', description: 'System, light, and dark modes'},
+      settings: {title: 'Settings Center', description: 'Language, theme, accent color, font size, and desktop notifications in one place'},
+      updater: {title: 'Auto Update', description: 'Check for updates in-app, view release notes, and restart to install after download'},
       logging: {title: 'Logging', description: 'Unified electron-log wrapper writing daily log files'},
       device: {title: 'Device Communication', description: 'Serial port, TCP, WebSocket, and MQTT demos'},
       storage: {title: 'Local Storage', description: 'better-sqlite3 data read/write demo'}

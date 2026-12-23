@@ -1,7 +1,7 @@
 // 自动更新（渲染进程侧）：定义更新状态和设置的类型，并向界面暴露更新接口和状态订阅
 import { contextBridge, ipcRenderer } from 'electron'
 
-export type UpdateInterval = '30m' | '1h' | '6h' | '24h'
+export type UpdateInterval = 'off' | '30m' | '1h' | '6h' | '24h'
 
 export type UpdaterPhase =
   | 'idle'
@@ -25,7 +25,7 @@ export interface UpdaterState {
   latestVersion?: string
   percent?: number
   error?: string
-  /** 自动重启的时间戳；点击通知可立即重启 */
+  /** 自动重启的时间戳；仅在开启自动更新时存在 */
   restartAt?: number
 }
 
@@ -40,8 +40,11 @@ export const updaterApi = {
 
   check: (): Promise<UpdaterState> => ipcRenderer.invoke('updater:check'),
 
-  // 仅在更新已下载完成时生效（点击更新通知立即重启）
-  install: (): Promise<void> => ipcRenderer.invoke('updater:install'),
+  // 仅在发现新版本但尚未下载时生效（未开启自动更新时由用户点击“下载更新”）
+  download: (): Promise<UpdaterPhase> => ipcRenderer.invoke('updater:download'),
+
+  // 仅在更新已下载完成时生效（点击“立即重启”或更新通知）
+  install: (): Promise<UpdaterPhase> => ipcRenderer.invoke('updater:install'),
 
   getSettings: (): Promise<UpdaterSettings> => ipcRenderer.invoke('updater:get-settings'),
 

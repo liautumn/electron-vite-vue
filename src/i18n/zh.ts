@@ -79,12 +79,15 @@ const zh = {
     about: {
       version: '版本 v{version}',
       checkUpdate: '检查更新',
-      changelog: '更新内容',
+      downloadNow: '下载更新',
+      restartNow: '立即重启',
+      changelog: '更新日志',
       changelogLoading: '正在加载更新日志…',
       changelogEmpty: '暂无更新日志',
       autoUpdate: '自动更新',
       updateInterval: '检查更新间隔',
       intervals: {
+        off: '关闭',
         m30: '30 分钟',
         h1: '1 小时',
         h6: '6 小时',
@@ -94,20 +97,24 @@ const zh = {
       status: {
         checking: '正在检查更新…',
         available: '发现新版本 v{version}，准备下载…',
+        availableManual: '发现新版本 v{version}，点击“下载更新”开始下载',
         downloading: '正在下载新版本 v{version}（{percent}%）',
         downloaded: '新版本 v{version} 已下载完成，将在 {seconds} 秒后自动重启更新',
+        downloadedManual: '新版本 v{version} 已下载完成，点击“立即重启”完成更新',
         restarting: '正在重启以完成更新…',
         upToDate: '已是最新版本',
         error: '更新失败：{message}'
       },
       messages: {
         upToDate: '已是最新版本',
-        updateFound: '发现新版本 v{version}，开始下载',
+        updateFound: '发现新版本 v{version}',
         checkFailed: '检查更新失败'
       },
       notification: {
         title: '发现新版本 v{version}',
-        body: '更新已下载完成，将在 {seconds} 秒后自动重启更新'
+        availableBody: '点击前往设置更新',
+        body: '更新已下载完成，将在 {seconds} 秒后自动重启更新',
+        bodyManual: '更新已下载完成，点击通知立即重启更新'
       },
       feedback: {
         title: '问题反馈',

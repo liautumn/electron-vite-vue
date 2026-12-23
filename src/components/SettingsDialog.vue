@@ -4,6 +4,8 @@ import {useI18n} from 'vue-i18n'
 import {storeToRefs} from 'pinia'
 import {ElMessage, ElMessageBox, type UploadUserFile} from 'element-plus'
 import {
+  Document,
+  Download,
   InfoFilled,
   Link,
   Monitor,
@@ -14,6 +16,7 @@ import {
   RefreshLeft,
   Setting,
   Sunny,
+  SwitchButton,
 } from '@element-plus/icons-vue'
 import pkg from '../../package.json'
 import type {AppLocale} from '../i18n'
@@ -63,9 +66,11 @@ type UpdateInterval = Awaited<ReturnType<typeof window.updater.getSettings>>['up
 const updaterState = ref<UpdaterState | null>(null)
 const changelog = ref<UpdaterRelease[]>([])
 const changelogLoading = ref(false)
+const changelogVisible = ref(false)
 const autoUpdate = ref(true)
 const updateInterval = ref<UpdateInterval>('6h')
 const updateIntervalOptions = computed<{label: string; value: UpdateInterval}[]>(() => [
+  {label: t('settings.about.intervals.off'), value: 'off'},
   {label: t('settings.about.intervals.m30'), value: '30m'},
   {label: t('settings.about.intervals.h1'), value: '1h'},
   {label: t('settings.about.intervals.h6'), value: '6h'},
@@ -106,17 +111,21 @@ const statusText = computed(() => {
     case 'checking':
       return t('settings.about.status.checking')
     case 'available':
-      return t('settings.about.status.available', {version: current.latestVersion ?? ''})
+      return autoUpdate.value
+        ? t('settings.about.status.available', {version: current.latestVersion ?? ''})
+        : t('settings.about.status.availableManual', {version: current.latestVersion ?? ''})
     case 'downloading':
       return t('settings.about.status.downloading', {
         version: current.latestVersion ?? '',
         percent: Math.round(current.percent ?? 0),
       })
     case 'downloaded':
-      return t('settings.about.status.downloaded', {
-        version: current.latestVersion ?? '',
-        seconds: remainingSeconds.value,
-      })
+      return current.restartAt
+        ? t('settings.about.status.downloaded', {
+          version: current.latestVersion ?? '',
+          seconds: remainingSeconds.value,
+        })
+        : t('settings.about.status.downloadedManual', {version: current.latestVersion ?? ''})
     case 'restarting':
       return t('settings.about.status.restarting')
     case 'up-to-date':
@@ -130,10 +139,11 @@ const statusText = computed(() => {
 
 const isUpdateBusy = computed(() => {
   const phase = updaterState.value?.phase
-  return phase === 'checking' || phase === 'available' || phase === 'downloading'
-    || phase === 'downloaded' || phase === 'restarting'
+  return phase === 'checking' || phase === 'downloading' || phase === 'restarting'
 })
 
+const isRestartReady = computed(() => updaterState.value?.phase === 'downloaded')
+const isDownloadReady = computed(() => updaterState.value?.phase === 'available')
 const isDownloading = computed(() => updaterState.value?.phase === 'downloading')
 const downloadPercent = computed(() => Math.min(100, Math.max(0, Math.round(updaterState.value?.percent ?? 0))))
 
@@ -213,32 +223,83 @@ const handleCheckUpdate = async () => {
   }
 }
 
-watch(() => updaterState.value?.phase, phase => {
-  if (phase === 'downloaded') startCountdown()
+const handleRestartUpdate = async () => {
+  log.info('Manual update restart triggered')
+  try {
+    const phase = await window.updater.install()
+    log.info('Manual update restart requested', {phase})
+  } catch (error) {
+    log.error('Manual update restart failed', error)
+  }
+}
+
+const handleDownloadUpdate = async () => {
+  log.info('Manual update download triggered')
+  try {
+    const phase = await window.updater.download()
+    log.info('Manual update download requested', {phase})
+  } catch (error) {
+    log.error('Manual update download failed', error)
+  }
+}
+
+const openChangelog = () => {
+  changelogVisible.value = true
+  log.info('Changelog dialog opened', {count: changelog.value.length})
+  void loadChangelog()
+}
+
+const handleUpdateButton = () => {
+  if (isRestartReady.value) void handleRestartUpdate()
+  else if (isDownloadReady.value) void handleDownloadUpdate()
+  else void handleCheckUpdate()
+}
+
+watch([() => updaterState.value?.phase, () => updaterState.value?.restartAt], ([phase, restartAt]) => {
+  if (phase === 'downloaded' && restartAt) startCountdown()
   else stopCountdown()
 })
 
-// 更新下载完成后发系统通知（按当前界面语言），点击通知可立即重启更新
+// 发现新版本时发通知提醒用户更新（点击打开设置-关于）；下载完成后发通知（点击立即重启）
+const OPEN_UPDATE_SETTINGS_ACTION = 'open-update-settings'
 const UPDATE_NOTIFICATION_ACTION = 'install-update'
 watch(() => updaterState.value?.phase, async phase => {
-  if (phase !== 'downloaded') return
+  if (phase !== 'available' && phase !== 'downloaded') return
   const version = updaterState.value?.latestVersion ?? ''
+  if (phase === 'available') {
+    try {
+      const shown = await window.notification.show({
+        title: t('settings.about.notification.title', {version}),
+        body: t('settings.about.notification.availableBody'),
+        action: OPEN_UPDATE_SETTINGS_ACTION,
+      })
+      log.info('Update available notification requested', {shown, version})
+    } catch (error) {
+      log.warn('Failed to request update available notification', error)
+    }
+    return
+  }
+  const restartAt = updaterState.value?.restartAt
   try {
     const shown = await window.notification.show({
       title: t('settings.about.notification.title', {version}),
-      body: t('settings.about.notification.body', {seconds: remainingSeconds.value}),
+      body: restartAt
+        ? t('settings.about.notification.body', {seconds: remainingSeconds.value})
+        : t('settings.about.notification.bodyManual'),
       action: UPDATE_NOTIFICATION_ACTION,
     })
-    log.info('Update downloaded notification requested', {shown, version})
+    log.info('Update downloaded notification requested', {shown, version, autoRestart: Boolean(restartAt)})
   } catch (error) {
     log.warn('Failed to request update downloaded notification', error)
   }
 })
 
+let openAboutOnShow = false
 watch(visible, open => {
   log.info('Settings dialog visibility changed', {open})
   if (open) {
-    activeTab.value = 'general'
+    activeTab.value = openAboutOnShow ? 'about' : 'general'
+    openAboutOnShow = false
     syncUpdater()
   }
 }, {immediate: true})
@@ -250,7 +311,14 @@ onMounted(() => {
   })
   disposeNotificationAction = window.notification.onAction(action => {
     log.info('Notification action received', {action})
-    if (action === UPDATE_NOTIFICATION_ACTION) void window.updater.install()
+    if (action === UPDATE_NOTIFICATION_ACTION) {
+      void handleRestartUpdate()
+    } else if (action === OPEN_UPDATE_SETTINGS_ACTION) {
+      openAboutOnShow = !visible.value
+      activeTab.value = 'about'
+      visible.value = true
+      log.info('Update settings opened from notification')
+    }
   })
 })
 
@@ -397,16 +465,23 @@ const resetDefaults = async () => {
                 <template v-if="updaterState"> · {{ platformLabel }} {{ updaterState.arch }}</template>
               </span>
             </div>
-            <el-button
-              type="primary"
-              plain
-              :icon="Refresh"
-              :loading="updaterState?.phase === 'checking'"
-              :disabled="isUpdateBusy"
-              @click="handleCheckUpdate"
-            >
-              {{ t('settings.about.checkUpdate') }}
-            </el-button>
+            <div class="about-actions">
+              <el-button type="primary" plain :icon="Document" @click="openChangelog">
+                {{ t('settings.about.changelog') }}
+              </el-button>
+              <el-button
+                :type="isRestartReady ? 'success' : 'primary'"
+                plain
+                :icon="isRestartReady ? SwitchButton : isDownloadReady ? Download : Refresh"
+                :loading="updaterState?.phase === 'checking'"
+                :disabled="isUpdateBusy"
+                @click="handleUpdateButton"
+              >
+                {{ isRestartReady
+                  ? t('settings.about.restartNow')
+                  : isDownloadReady ? t('settings.about.downloadNow') : t('settings.about.checkUpdate') }}
+              </el-button>
+            </div>
           </div>
 
           <div
@@ -424,25 +499,6 @@ const resetDefaults = async () => {
               class="update-progress"
             />
           </div>
-
-          <section class="about-section">
-            <h4 class="about-section__title">{{ t('settings.about.changelog') }}</h4>
-            <el-scrollbar max-height="200px">
-              <div v-if="changelogLoading" class="changelog-empty">{{ t('settings.about.changelogLoading') }}</div>
-              <div v-else-if="changelog.length" class="changelog-list">
-                <div v-for="release in changelog" :key="release.version" class="changelog">
-                  <div class="changelog__head">
-                    <strong>v{{ release.version }}</strong>
-                    <span>{{ release.date }}</span>
-                  </div>
-                  <ul v-if="release.items.length">
-                    <li v-for="(item, index) in release.items" :key="`${release.version}-${index}`">{{ item }}</li>
-                  </ul>
-                </div>
-              </div>
-              <div v-else class="changelog-empty">{{ t('settings.about.changelogEmpty') }}</div>
-            </el-scrollbar>
-          </section>
 
           <section class="about-section">
             <div class="setting-row">
@@ -478,6 +534,30 @@ const resetDefaults = async () => {
               <el-button type="primary" plain :icon="Promotion" @click="openFeedback">{{ t('settings.about.feedback.submit') }}</el-button>
             </div>
           </section>
+
+          <el-dialog
+            v-model="changelogVisible"
+            :title="t('settings.about.changelog')"
+            width="min(560px, calc(100vw - 32px))"
+            align-center
+            append-to-body
+          >
+            <el-scrollbar max-height="360px">
+              <div v-if="changelogLoading" class="changelog-empty">{{ t('settings.about.changelogLoading') }}</div>
+              <div v-else-if="changelog.length" class="changelog-list">
+                <div v-for="release in changelog" :key="release.version" class="changelog">
+                  <div class="changelog__head">
+                    <strong>v{{ release.version }}</strong>
+                    <span>{{ release.date }}</span>
+                  </div>
+                  <ul v-if="release.items.length">
+                    <li v-for="(item, index) in release.items" :key="`${release.version}-${index}`">{{ item }}</li>
+                  </ul>
+                </div>
+              </div>
+              <div v-else class="changelog-empty">{{ t('settings.about.changelogEmpty') }}</div>
+            </el-scrollbar>
+          </el-dialog>
 
           <el-dialog
             v-model="feedbackVisible"
@@ -740,15 +820,15 @@ const resetDefaults = async () => {
   font-size: calc(12px * var(--app-font-scale));
 }
 
+.about-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
 .about-section {
   display: flex;
   flex-direction: column;
-}
-
-.about-section__title {
-  font-size: calc(14px * var(--app-font-scale));
-  font-weight: 600;
-  margin: 0 0 8px;
 }
 
 .update-status {

@@ -1,5 +1,5 @@
 /// <reference types="vite-plugin-electron/electron-env" />
-// 自动更新：检查 / 下载更新、展示更新日志，下载完成后定时重启安装（三个平台都由 electron-updater 完成）
+// 自动更新：按间隔检查更新并通知、下载、展示更新日志；开启自动更新时下载完成后定时重启，否则等待手动重启（三个平台都由 electron-updater 完成）
 import { app, ipcMain, net } from 'electron'
 import type { BrowserWindow } from 'electron'
 import electronUpdater from 'electron-updater'
@@ -56,7 +56,7 @@ const configureUpdateFeed = () => {
 }
 
 const DEFAULT_SETTINGS: UpdaterSettings = { autoUpdate: true, updateInterval: '6h' }
-const INTERVAL_MS: Record<UpdateInterval, number> = {
+const INTERVAL_MS: Record<Exclude<UpdateInterval, 'off'>, number> = {
   '30m': 30 * 60_000,
   '1h': 60 * 60_000,
   '6h': 6 * 60 * 60_000,
@@ -118,7 +118,7 @@ const clearScheduleTimers = () => {
 }
 
 const normalizeInterval = (value: unknown): UpdateInterval =>
-  value === '30m' || value === '1h' || value === '6h' || value === '24h'
+  value === 'off' || value === '30m' || value === '1h' || value === '6h' || value === '24h'
     ? value
     : DEFAULT_SETTINGS.updateInterval
 
@@ -133,13 +133,42 @@ const loadSettings = (): UpdaterSettings => {
 
 const saveSettings = () => updateAppSettings({ updater: settings })
 
-// 三个平台都交给 electron-updater 安装：静默安装，装完后重新启动应用
-const installUpdate = (trigger: string) => {
-  if (state.phase === 'restarting') return
+const clearRestartTimer = () => {
   if (restartTimer) {
     clearTimeout(restartTimer)
     restartTimer = null
   }
+}
+
+const startRestartTimer = () => {
+  restartTimer = setTimeout(() => {
+    restartTimer = null
+    installUpdate('timer')
+  }, RESTART_DELAY_MS)
+}
+
+// 开启自动更新时下载完成后定时重启；关闭时等待用户手动点击“立即重启”
+const scheduleRestart = () => {
+  clearRestartTimer()
+  if (!settings.autoUpdate) {
+    updateState({ restartAt: undefined })
+    log.info('Auto restart not scheduled: auto update disabled')
+    return
+  }
+  const restartAt = Date.now() + RESTART_DELAY_MS
+  updateState({ restartAt })
+  log.info('Restart scheduled after update download', {
+    restartAt,
+    delayMs: RESTART_DELAY_MS,
+    ...logContext(),
+  })
+  startRestartTimer()
+}
+
+// 三个平台都交给 electron-updater 安装：静默安装，装完后重新启动应用
+const installUpdate = (trigger: string) => {
+  if (state.phase === 'restarting') return
+  clearRestartTimer()
   clearScheduleTimers()
   log.info('Installing update', {
     trigger,
@@ -151,28 +180,58 @@ const installUpdate = (trigger: string) => {
   autoUpdater.quitAndInstall(true, true)
 }
 
-const scheduleRestart = (event: UpdateDownloadedEvent) => {
-  if (restartTimer) clearTimeout(restartTimer)
-  const restartAt = Date.now() + RESTART_DELAY_MS
+const handleUpdateDownloaded = (event: UpdateDownloadedEvent) => {
+  clearRestartTimer()
+  // 一次状态更新里带上 restartAt，避免渲染进程先看到 downloaded 再收到 restartAt 而误判为手动模式
+  const restartAt = settings.autoUpdate ? Date.now() + RESTART_DELAY_MS : undefined
   updateState({
     phase: 'downloaded',
     latestVersion: event.version,
     percent: 100,
-    restartAt,
     error: undefined,
+    restartAt,
   })
-  log.info('Restart scheduled after update download', {
+  log.info('Update downloaded', {
     version: event.version,
     file: downloadedFile,
+    autoUpdate: settings.autoUpdate,
     restartAt,
-    delayMs: RESTART_DELAY_MS,
     ...logContext(),
   })
   // 通知文案由渲染进程按当前语言发送（见 SettingsDialog.vue）
-  restartTimer = setTimeout(() => {
-    restartTimer = null
-    installUpdate('timer')
-  }, RESTART_DELAY_MS)
+  if (restartAt) {
+    log.info('Restart scheduled after update download', {
+      restartAt,
+      delayMs: RESTART_DELAY_MS,
+      ...logContext(),
+    })
+    startRestartTimer()
+  } else {
+    log.info('Auto restart not scheduled: auto update disabled')
+  }
+}
+
+// 只有开启自动更新时才自动下载；关闭时停在 available 状态，由用户点击“下载更新”触发
+const startDownload = (trigger: 'auto' | 'manual'): Promise<void> => {
+  if (state.phase !== 'available') {
+    log.info('Update download skipped', {trigger, phase: state.phase})
+    return Promise.resolve()
+  }
+  log.info('Update download started', {
+    trigger,
+    version: state.latestVersion,
+    ...logContext(),
+  })
+  updateState({ phase: 'downloading', percent: 0, error: undefined })
+  return autoUpdater.downloadUpdate()
+    .then(() => {
+      log.info('Update download finished', {trigger, version: state.latestVersion})
+    })
+    .catch(error => {
+      const message = error instanceof Error ? error.message : String(error)
+      log.error('downloadUpdate rejected', {trigger, message, error})
+      updateState({ phase: 'error', error: message })
+    })
 }
 
 const checkForUpdates = (reason: 'manual' | 'auto'): Promise<UpdaterState> => {
@@ -218,11 +277,12 @@ const checkForUpdates = (reason: 'manual' | 'auto'): Promise<UpdaterState> => {
 const scheduleAutoCheck = () => {
   clearScheduleTimers()
   if (!app.isPackaged) {
-    log.info('Auto update schedule skipped in development mode')
+    log.info('Update check schedule skipped in development mode')
     return
   }
-  if (!settings.autoUpdate) {
-    log.info('Auto update disabled, schedule cleared')
+  // 检查间隔与“自动更新”开关无关：关闭间隔时不做定时检查，仍可手动检查
+  if (settings.updateInterval === 'off') {
+    log.info('Update check interval is off, schedule cleared')
     return
   }
   startupTimer = setTimeout(() => {
@@ -234,7 +294,7 @@ const scheduleAutoCheck = () => {
     log.info('Running periodic update check')
     void checkForUpdates('auto')
   }, INTERVAL_MS[settings.updateInterval])
-  log.info('Auto update schedule started', {
+  log.info('Update check schedule started', {
     startupDelayMs: AUTO_CHECK_STARTUP_DELAY_MS,
     interval: settings.updateInterval,
     intervalMs: INTERVAL_MS[settings.updateInterval],
@@ -346,7 +406,7 @@ const fetchChangelog = async (force: boolean): Promise<UpdaterRelease[]> => {
 
 const registerAutoUpdaterEvents = () => {
   autoUpdater.logger = log
-  autoUpdater.autoDownload = true
+  autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = false
   autoUpdater.allowPrerelease = false
   configureUpdateFeed()
@@ -356,7 +416,6 @@ const registerAutoUpdaterEvents = () => {
     updateState({
       phase: 'checking',
       error: undefined,
-      restartAt: undefined,
       latestVersion: undefined,
     })
   })
@@ -374,6 +433,12 @@ const registerAutoUpdaterEvents = () => {
       error: undefined,
     })
     settleCheckWaiters()
+    if (settings.autoUpdate) {
+      log.info('Auto download enabled, starting download', {version: info.version})
+      void startDownload('auto')
+    } else {
+      log.info('Auto download skipped: auto update disabled', {version: info.version})
+    }
   })
 
   autoUpdater.on('update-not-available', (info: UpdateInfo) => {
@@ -410,7 +475,7 @@ const registerAutoUpdaterEvents = () => {
       file: downloadedFile,
       ...logContext(),
     })
-    scheduleRestart(event)
+    handleUpdateDownloaded(event)
   })
 
   autoUpdater.on('error', (error: Error) => {
@@ -453,9 +518,15 @@ export function registerUpdater(mainWindow?: BrowserWindow) {
 
   ipcMain.handle('updater:check', () => checkForUpdates('manual'))
 
+  ipcMain.handle('updater:download', () => {
+    log.info('Update download requested from renderer', {phase: state.phase})
+    if (state.phase === 'available') void startDownload('manual')
+    return state.phase
+  })
+
   ipcMain.handle('updater:install', () => {
     log.info('Update install requested from renderer', { phase: state.phase })
-    if (state.phase === 'downloaded') installUpdate('notification-click')
+    if (state.phase === 'downloaded') installUpdate('manual')
     return state.phase
   })
 
@@ -471,13 +542,23 @@ export function registerUpdater(mainWindow?: BrowserWindow) {
         ? settings.updateInterval
         : normalizeInterval(request.updateInterval),
     }
-    const changed = next.autoUpdate !== settings.autoUpdate
-      || next.updateInterval !== settings.updateInterval
+    const autoUpdateChanged = next.autoUpdate !== settings.autoUpdate
+    const intervalChanged = next.updateInterval !== settings.updateInterval
     settings = next
-    if (changed) {
+    if (autoUpdateChanged || intervalChanged) {
       saveSettings()
       log.info('Updater settings updated', { settings })
-      scheduleAutoCheck()
+      // 已下载完成时，切换自动更新立即生效：开启则开始倒计时，关闭则改为等待手动重启
+      if (state.phase === 'downloaded' && autoUpdateChanged) {
+        log.info('Auto update toggled while update downloaded', { autoUpdate: settings.autoUpdate })
+        scheduleRestart()
+      }
+      // 已发现新版本但尚未下载时，开启自动更新会立即开始下载
+      if (state.phase === 'available' && autoUpdateChanged && settings.autoUpdate) {
+        log.info('Auto update enabled while update available, starting download')
+        void startDownload('auto')
+      }
+      if (intervalChanged) scheduleAutoCheck()
     } else {
       log.info('Updater settings unchanged', { settings })
     }

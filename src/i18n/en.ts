@@ -79,12 +79,15 @@ const en = {
     about: {
       version: 'Version v{version}',
       checkUpdate: 'Check for Updates',
-      changelog: "What's New",
+      downloadNow: 'Download Update',
+      restartNow: 'Restart Now',
+      changelog: 'Release Notes',
       changelogLoading: 'Loading release notes…',
       changelogEmpty: 'No release notes yet',
       autoUpdate: 'Auto Update',
       updateInterval: 'Update Check Interval',
       intervals: {
+        off: 'Off',
         m30: '30 minutes',
         h1: '1 hour',
         h6: '6 hours',
@@ -94,20 +97,24 @@ const en = {
       status: {
         checking: 'Checking for updates…',
         available: 'New version v{version} found, preparing download…',
+        availableManual: 'New version v{version} found. Click “Download Update” to start',
         downloading: 'Downloading v{version} ({percent}%)',
         downloaded: 'v{version} downloaded. Restarting to update in {seconds}s',
+        downloadedManual: 'v{version} downloaded. Click “Restart Now” to finish updating',
         restarting: 'Restarting to finish updating…',
         upToDate: 'You are up to date',
         error: 'Update failed: {message}'
       },
       messages: {
         upToDate: 'You are up to date',
-        updateFound: 'New version v{version} found, downloading',
+        updateFound: 'New version v{version} found',
         checkFailed: 'Failed to check for updates'
       },
       notification: {
         title: 'New version v{version} available',
-        body: 'Update downloaded. Restarting to update in {seconds}s'
+        availableBody: 'Click to open Settings and update',
+        body: 'Update downloaded. Restarting to update in {seconds}s',
+        bodyManual: 'Update downloaded. Click the notification to restart now'
       },
       feedback: {
         title: 'Feedback',

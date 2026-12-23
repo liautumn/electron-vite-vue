@@ -29,16 +29,14 @@ function showSystemNotification(title: string, body: string, action?: string): b
     notification.on('click', () => {
       release()
       log.info('System notification clicked', { title, action: action ?? null })
-      // 携带 action 的通知只把点击回传给渲染进程，由渲染进程决定后续动作
-      if (action && win && !win.isDestroyed()) {
-        win.webContents.send('notification:action', action)
-        return
-      }
       if (!win || win.isDestroyed()) return
+      // 先恢复并聚焦窗口，再回传 action，保证带 action 的通知点击后界面可见
       if (process.platform === 'darwin') app.focus({ steal: true })
       if (win.isMinimized()) win.restore()
       win.show()
       win.focus()
+      // 携带 action 的通知只把点击回传给渲染进程，由渲染进程决定后续动作
+      if (action) win.webContents.send('notification:action', action)
     })
     notification.show()
     return true

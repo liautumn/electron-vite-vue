@@ -18,6 +18,8 @@
   // publish 不写死仓库地址：electron-builder 会从 git remote origin 自动识别 GitHub 仓库并生成 app-update.yml / latest-mac.yml
   "mac": {
     "icon": "public/icons/mac/icon.icns",
+    // 本机打包没有开发者证书时做 ad-hoc 签名：Electron 45 在 macOS 的系统通知依赖 UNNotification，未签名应用会报 UNErrorDomain 1 且不显示通知
+    "identity": "-",
     "target": [
       {
         "target": "dmg",
